@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collection History - Maintenance</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>Collection History</h2>
+                        <p>Past collection records and activities</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>History Available</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- History Stats -->
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M4 19V5M4 19h17"></path>
+                                <path d="m7 15 4-4 3 2 5-6"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="total-collections">0</h3>
+                            <p>Total Collections</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M12 6v6l4 2"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="recent-collections">0</h3>
+                            <p>Last 24 Hours</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="completed-collections">0</h3>
+                            <p>Completed</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Record Collection -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Record New Collection</h2>
+                    </div>
+                    <form id="collection-form" class="collection-log-form">
+                        <label for="collection-bin">Waste Bin <span class="required">*</span></label>
+                        <select id="collection-bin" required>
+                            <option value="">Select a bin</option>
+                        </select>
+                        <label for="collection-note">Collection Note</label>
+                        <input id="collection-note" type="text" maxlength="1000" placeholder="e.g., Bin emptied and inspected">
+                        <button type="submit" class="save-btn">Record Collection</button>
+                        <p id="collection-form-message" class="collection-form-message" aria-live="polite"></p>
+                    </form>
+                </div>
+
+                <!-- History List -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Collection History</h2>
+                        <button class="section-link" onclick="refreshData()">
+                            Refresh
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="collection-list" id="history-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading history...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script>
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        async function fetchHistoryData() {
+            try {
+                const response = await fetch('api/maintenance_history.php');
+                const data = await response.json();
+
+                // Update stats
+                document.getElementById('total-collections').textContent = data.stats.total || 0;
+                document.getElementById('recent-collections').textContent = data.stats.recent || 0;
+                document.getElementById('completed-collections').textContent = data.stats.completed || 0;
+
+                // Populate bin select
+                const binSelect = document.getElementById('collection-bin');
+                const selectedBin = binSelect.value;
+                binSelect.innerHTML = '<option value="">Select a bin</option>' + (data.bins || []).map(bin =>
+                    `<option value="${bin.id}">${bin.name} (${bin.waste_type})</option>`
+                ).join('');
+                binSelect.value = selectedBin;
+
+                // Update history list
+                const historyList = document.getElementById('history-list');
+                
+                if (data.history && data.history.length > 0) {
+                    historyList.innerHTML = data.history.map(item => `
+                        <div class="collection-item">
+                            <div class="collection-info">
+                                <h4 class="collection-bin">${item.waste_type} Collection</h4>
+                                <p class="collection-details">${item.bin_name}${item.collected_by ? ` · Collected by ${item.collected_by}` : ''}</p>
+                                <p class="collection-time">${new Date(item.collected_at).toLocaleString()}</p>
+                                ${item.note ? `<p class="collection-note">${item.note}</p>` : ''}
+                            </div>
+                            <span class="collection-status ${item.collection_status}">${item.collection_status}</span>
+                        </div>
+                    `).join('');
+                } else {
+                    historyList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📦</div>
+                            <h3 class="empty-state-title">No Collection Activities</h3>
+                            <p class="empty-state-description">No collection activities recorded yet.</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error fetching history data:', error);
+            }
+        }
+
+        function refreshData() {
+            fetchHistoryData();
+        }
+
+        document.getElementById('collection-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const message = document.getElementById('collection-form-message');
+            const button = this.querySelector('button[type="submit"]');
+            button.disabled = true;
+            message.textContent = 'Saving collection record…';
+            try {
+                const response = await fetch('api/maintenance_history.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        bin_id: document.getElementById('collection-bin').value,
+                        note: document.getElementById('collection-note').value
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save collection record.');
+                this.reset();
+                message.textContent = 'Collection recorded successfully.';
+                message.style.color = 'var(--success)';
+                fetchHistoryData();
+            } catch (error) {
+                message.textContent = error.message;
+                message.style.color = 'var(--danger)';
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        // Initialize
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(fetchHistoryData, 500);
+            setInterval(fetchHistoryData, 5000);
+        });
+    </script>
+</body>
+</html>

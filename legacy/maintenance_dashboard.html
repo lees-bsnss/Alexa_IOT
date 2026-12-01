@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Maintenance Dashboard · ECOBIN CSUCC</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>Maintenance Dashboard</h2>
+                        <p>Operational overview of machine condition, collection tasks, and alerts</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>Live Operations</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- Welcome Header -->
+                <div class="welcome-header">
+                    <h1 class="welcome-greeting" id="greeting">Good morning</h1>
+                    <p class="welcome-subtitle">Today's field operations overview</p>
+                    <p class="welcome-date" id="welcome-date"></p>
+                </div>
+
+                <!-- Operational Summary Cards -->
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                                <path d="M7 15l3-3 3 2 4-5"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="stat-machine-status">—</h3>
+                            <p>Machine Status</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card danger">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M4 19V5M4 19h17"></path>
+                                <path d="m7 15 4-4 3 2 5-6"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="stat-pending-collection">0</h3>
+                            <p>Pending Collection Tasks</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="stat-completed-today">0</h3>
+                            <p>Today's Completed Collections</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card warning">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 9v4M12 17h.01"></path>
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="stat-active-alerts">0</h3>
+                            <p>Active Maintenance Alerts</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Machine Status Overview -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Machine Status Overview</h2>
+                    </div>
+                    <div class="machine-status-grid" id="machine-status-grid">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading machine status...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Collection Tasks (Bins Needing Collection) -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Collection Tasks</h2>
+                        <a href="maintenance_collection.html" class="section-link">View All →</a>
+                    </div>
+                    <div class="collection-tasks-summary" id="collection-tasks-summary">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading collection tasks...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Waste Bin Condition -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Waste Bin Condition</h2>
+                        <a href="maintenance_monitoring.html" class="section-link">View All →</a>
+                    </div>
+                    <div class="bin-monitoring-grid" id="bin-monitoring-grid">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading bin data...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Latest AI Waste Detection -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Latest AI Waste Detection</h2>
+                        <a href="maintenance_detection.html" class="section-link">View All →</a>
+                    </div>
+                    <div class="detection-summary" id="latest-detection">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading latest detection...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Maintenance Alerts -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Maintenance Alerts</h2>
+                        <a href="maintenance_alerts.html" class="section-link">View All →</a>
+                    </div>
+                    <div class="alert-list" id="alert-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading alerts...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Operations -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Recent Operations</h2>
+                        <a href="maintenance_logs.html" class="section-link">View All →</a>
+                    </div>
+                    <div class="recent-operations" id="recent-operations">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading recent operations...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script src="js/maintenance_dashboard.js" defer></script>
+</body>
+</html>

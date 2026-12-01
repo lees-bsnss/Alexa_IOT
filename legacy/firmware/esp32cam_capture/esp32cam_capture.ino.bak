@@ -1,0 +1,294 @@
+// ============================================================
+// ESP32 DEV MODULE — SMART WASTE — FULL WORKING (ArduinoJson v7 + Core 3.x safe)
+// Board: ESP32 Dev Module | Baud: 115200
+// Libraries: ESP32Servo, ArduinoJson v7 (Juanpablo)
+// WiFi: d arthur's 2024-EXT / arthur123456 | Server: http://192.168.1.10/Capstone2026
+//
+// === L298N (conveyor DC motor) ===
+//   ENA->GPIO27(PWM) IN1->GPIO26 IN2->GPIO25 OUT->motor 12V->adapter GND->ESP32 GND
+// === SERVOS (imong mapping) ===
+//   Servo1 Gate/Flap -> GPIO 13 (mo-swipe asa ihagbong)
+//   Servo2 PAPER (Bin1) -> GPIO 12 (mo-swipe para matagak sa Bin1 gilid)
+//   Servo3 PLASTIC (Bin2) -> GPIO 14 (mo-swipe para matagak sa Bin2 gilid)
+//   Bin3 Biodegradable -> WALAY servo, ilargo tagak sa tumoy
+// === ULTRASONICS === Paper/Bin1 T5/E18 | Plastic/Bin2 T19/E21 | Bio/Bin3 T22/E23
+// === DROP IR (optional, USE_DROP_SENSORS=true kung naa) === 32/33/34
+// ============================================================
+// firmware/esp32_dev_module.ino
+// ESP32 Dev Module: 3 servos + CONVEYOR (L298N + DC motor) + 3 ultrasonics + poll sa DB
+//
+// === L298N WIRING (conveyor DC motor) ===
+//   L298N ENA  -> GPIO 27 (PWM speed control)
+//   L298N IN1  -> GPIO 26
+//   L298N IN2  -> GPIO 25
+//   L298N OUT1/OUT2 -> DC motor (conveyor belt)
+//   L298N 12V  -> external 12V adapter (JUMPER TANGTANGON kung >12V!)
+//   L298N 5V   -> ayaw ikonek sa ESP32 kung naay 12V supply (common GND lang!)
+//   L298N GND  -> ESP32 GND (IMPORTANTE: common ground jud!)
+//   DC motor power: gikan sa L298N OUT, dili sa ESP32!
+//
+// === UBAN WIRING (imong mapping) ===
+//   Servo1 Gate (flap)        -> GPIO 13 (swipe once asa ihagbong)
+//   Servo2 PAPER (Bin1, 1st)  -> GPIO 12 (swipe para matagak sa Bin1 gilid)
+//   Servo3 PLASTIC (Bin2)     -> GPIO 14 (swipe para matagak sa Bin2 gilid)
+//   Bin3 Biodegradable        -> WALAY servo, ilargo ra tagak sa tumoy
+//   Ultra Paper/Bin1:  TRIG 5  ECHO 18
+//   Ultra Plastic/Bin2:TRIG 19 ECHO 21
+//   Ultra Bio/Bin3:    TRIG 22 ECHO 23
+// Install sa Arduino IDE: ESP32Servo, ArduinoJson, HTTPClient (built-in)
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+#include <ESP32Servo.h>
+
+const char* WIFI_SSID = "d arthur's 2024-EXT";
+const char* WIFI_PASS = "arthur123456";
+const char* SERVER = "http://192.168.1.10/Capstone2026"; // imong PC XAMPP IP gikan sa ipconfig
+
+Servo servoGate, servoPaper, servoPlastic; // servoPaper=GPIO12 (Bin1), servoPlastic=GPIO14 (Bin2)
+// === L298N conveyor pins (PWM speed + direction) ===
+const int PIN_GATE = 13;    // Servo1 Gate/Flap
+const int PIN_PAPER = 12;   // Servo2 PAPER (Bin1, 1st bin)
+const int PIN_PLASTIC = 14; // Servo3 PLASTIC (Bin2)
+const int L298N_ENA = 27;  // PWM speed
+const int L298N_IN1 = 26;  // direction
+const int L298N_IN2 = 25;  // direction
+const int CONVEYOR_SPEED = 255; // FULL SPEED (0-255). Hinay gihapon? tan-awa hardware checklist sa ubos!
+const int CONVEYOR_CH = 0;      // ESP32 LEDC PWM channel
+const int CONVEYOR_FREQ = 5000; // 5kHz mas kusog/stable sa L298N kaysa 1kHz
+const int CONVEYOR_RES = 8;     // 8-bit (0-255)
+
+// === DROP SENSOR (optional, para mohunong jud pagkahagbong sa basura) ===
+// Kung naa kay IR obstacle sensor o extra ultrasonic sa kada drop chute:
+//   IR Paper chute   -> GPIO 32 (LOW = naay basura niagi)
+//   IR Plastic chute -> GPIO 33
+//   IR Bio chute     -> GPIO 34 (sa tumoy sa conveyor)
+// Wala kay sensor? i-false lang, timed mode gihapon (swipe + 600ms settle, dayon STOP).
+const bool USE_DROP_SENSORS = false;
+const int IR_PAPER = 32, IR_PLASTIC = 33, IR_BIO = 34;
+const unsigned long DROP_TIMEOUT_MS = 8000; // safety: hunong gihapon after 8s bisag walay drop
+
+// Hulata nga matagak ang basura (sensor) o timeout. Return true kung na-drop.
+bool waitForDrop(int irPin, unsigned long timeoutMs) {
+  if (!USE_DROP_SENSORS) return false;
+  unsigned long t0 = millis();
+  Serial.println("Waiting for drop sensor...");
+  while (millis() - t0 < timeoutMs) {
+    if (digitalRead(irPin) == LOW) { // IR blocked = basura niagi/nahagbong
+      Serial.println("Drop detected!");
+      delay(600); // dugang 600ms para sure nga nahagbong jud sa bin
+      return true;
+    }
+    delay(50);
+  }
+  Serial.println("Drop timeout - hunong gihapon (safety).");
+  return false;
+}
+
+void conveyorStart() { // padaganon forward (FULL SPEED)
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(L298N_ENA, CONVEYOR_SPEED); // Core 3.x: pin-based
+#else
+  digitalWrite(L298N_IN1, HIGH);
+  digitalWrite(L298N_IN2, LOW);
+  ledcWrite(CONVEYOR_CH, CONVEYOR_SPEED); // Core 2.x: channel-based
+#endif
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  // direction pinaagi sa IN pins (gawas sa PWM)
+#endif
+  digitalWrite(L298N_IN1, HIGH);
+  digitalWrite(L298N_IN2, LOW);
+  Serial.printf("Conveyor START (speed %d)\n", CONVEYOR_SPEED);
+}
+void conveyorStop() { // hunong + brake
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(L298N_ENA, 0);
+#else
+  ledcWrite(CONVEYOR_CH, 0);
+#endif
+  digitalWrite(L298N_IN1, LOW);
+  digitalWrite(L298N_IN2, LOW);
+  Serial.println("Conveyor STOP");
+}
+
+// Ultrasonics
+struct Ultra { int trig, echo; const char* type; };
+Ultra ultras[3] = { {5,18,"Paper"}, {19,21,"Plastic"}, {22,23,"Biodegradable"} };
+
+// === SERVO CALIBRATION (i-tune sa imong actual horn!) ===
+// Gate: NEUTRAL=center, PAPER=left, PLASTIC=right, BIO=center.
+// Side servos: HOME=pahulay, OUT=tinuklod. Hinay-hinay (smooth) para accurate, dili kalit.
+const int GATE_NEUTRAL = 90;
+const int GATE_PAPER_POS = 30;     // must match GATE_ANGLE_PAPER sa constants.php
+const int GATE_PLASTIC_POS = 150;  // must match GATE_ANGLE_PLASTIC
+const int GATE_BIO_POS = 90;       // must match GATE_ANGLE_BIODEGRADABLE
+const int SWIPE_HOME = 0;          // pahulay nga angle sa side servo
+const int SWIPE_OUT = 120;         // tinuklod nga angle (i-tune: 100-140 depende sa horn)
+// Smooth servo: hinay nga step imbis kalit nga write (accurate + dili ma-stress ang gear)
+void servoSmooth(Servo &s, int from, int to, int stepDelayMs) {
+  if (from < to) { for (int a = from; a <= to; a += 2) { s.write(a); delay(stepDelayMs); } }
+  else { for (int a = from; a >= to; a -= 2) { s.write(a); delay(stepDelayMs); } }
+  s.write(to); // sure nga exact ang landing
+}
+
+long readRaw(int trig, int echo) {
+  digitalWrite(trig, LOW); delayMicroseconds(2);
+  digitalWrite(trig, HIGH); delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+  long dur = pulseIn(echo, HIGH, 30000);
+  if (dur == 0) return -1;
+  return dur / 58;
+}
+// ACCURATE ultrasonic: median sa 5 readings (likay outlier/saba nga basa).
+long readCm(int trig, int echo) {
+  long vals[5];
+  int n = 0;
+  for (int i = 0; i < 5; i++) {
+    long v = readRaw(trig, echo);
+    if (v > 0 && v < 400) vals[n++] = v; // valid range ra (0-400cm)
+    delay(30);
+  }
+  if (n == 0) return -1;
+  // sort + kuhaa ang median
+  for (int i = 0; i < n - 1; i++)
+    for (int j = i + 1; j < n; j++)
+      if (vals[j] < vals[i]) { long t = vals[i]; vals[i] = vals[j]; vals[j] = t; }
+  return vals[n / 2];
+}
+
+void swipeAndDrop(Servo &s, const char* label) {
+  Serial.printf("[%s] swipe smooth...\n", label);
+  servoSmooth(s, SWIPE_HOME, SWIPE_OUT, 8); // hinay tuklod (accurate)
+  delay(500);   // hold: hulat mahagbong
+  servoSmooth(s, SWIPE_OUT, SWIPE_HOME, 8); // hinay balik (accurate, dili kalit)
+  delay(300);   // settle
+}
+
+void setup() {
+  Serial.begin(115200);
+  // SERVO POWER FIX: allocate timers + sakto nga pulse width (500-2400us) para accurate + dili mag-jitter.
+  ESP32PWM::allocateTimer(0); ESP32PWM::allocateTimer(1);
+  ESP32PWM::allocateTimer(2); ESP32PWM::allocateTimer(3);
+  servoGate.setPeriodHertz(50);
+  servoPaper.setPeriodHertz(50);
+  servoPlastic.setPeriodHertz(50);
+  servoGate.attach(PIN_GATE, 500, 2400);
+  servoPaper.attach(PIN_PAPER, 500, 2400);
+  servoPlastic.attach(PIN_PLASTIC, 500, 2400);
+  servoGate.write(GATE_NEUTRAL); servoPaper.write(SWIPE_HOME); servoPlastic.write(SWIPE_HOME);
+  // L298N setup: PWM + direction pins (Core 2.x ug 3.x compatible)
+  pinMode(L298N_IN1, OUTPUT); pinMode(L298N_IN2, OUTPUT);
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcAttach(L298N_ENA, CONVEYOR_FREQ, CONVEYOR_RES); // Core 3.x pin-based PWM
+#else
+  ledcSetup(CONVEYOR_CH, CONVEYOR_FREQ, CONVEYOR_RES);
+  ledcAttachPin(L298N_ENA, CONVEYOR_CH); // Core 2.x channel-based PWM
+#endif
+  conveyorStop(); // sure nga hunong sa boot
+  if (USE_DROP_SENSORS) {
+    pinMode(IR_PAPER, INPUT_PULLUP); pinMode(IR_PLASTIC, INPUT_PULLUP); pinMode(IR_BIO, INPUT_PULLUP);
+    Serial.println("Drop sensors ON (GPIO 32/33/34)");
+  }
+  for (auto &u : ultras) { pinMode(u.trig, OUTPUT); pinMode(u.echo, INPUT); }
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  Serial.print("Connecting WiFi");
+  while (WiFi.status() != WL_CONNECTED) { delay(500); Serial.print("."); }
+  Serial.println("\nWiFi OK: " + WiFi.localIP().toString());
+  heartbeat("boot OK");
+}
+
+void pollCommand() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.begin(String(SERVER) + "/api/get_command.php");
+  if (http.GET() != 200) { http.end(); return; }
+  JsonDocument doc;
+  if (deserializeJson(doc, http.getString())) { http.end(); return; }
+  http.end();
+  if (!doc["has_command"].as<bool>()) return;
+
+  int id = doc["id"];
+  String type = doc["waste_type"].as<String>();
+  int gateAngle = doc["gate_angle"];
+  Serial.printf("CMD #%d: %s gate=%d\n", id, type.c_str(), gateAngle);
+
+  // 1) Gate FLAP (servo1): SNAP abli para matagak dayon ang basura pa-conveyor!
+  // Imong flow: butang basura -> FLAP dayon (matagak pa-conveyor) -> conveyor dagan.
+  // Kusog nga snap (dili smooth) para dili magpilit ang basura sa gate.
+  Serial.printf("Gate FLAP to %d...\n", gateAngle);
+  servoGate.write(gateAngle);   // SNAP abli!
+  delay(1200); // hold 1.2s: hulat mahagbong jud ang basura sa conveyor
+  servoGate.write(GATE_NEUTRAL); // balik center
+  delay(600); // settle: sure nga nakabalik ayha conveyor
+  // basura nahagbong sa conveyor karon...
+
+  // 2) Conveyor ON (L298N FULL SPEED) + side servo depende sa klase
+  // IMONG MAPPING: Paper -> Servo2 (Bin1, 1st). Plastic -> Servo3 (Bin2). Bio -> walay servo.
+  // Logic: swipe para matagak -> hulat mahagbong (600ms settle o drop sensor) -> STOP.
+  conveyorStart(); // FULL SPEED pinaagi sa L298N
+  if (type == "Paper") {
+    delay(800); // paabota maabot sa Bin1/Paper slot (pinakauna, duol)
+    swipeAndDrop(servoPaper, "Paper-Bin1-Servo2");
+    if (USE_DROP_SENSORS) waitForDrop(IR_PAPER, DROP_TIMEOUT_MS);
+    else delay(600); // settle: hulat matagak sa Bin1
+  } else if (type == "Plastic") {
+    delay(1500); // paabota maabot sa Bin2/Plastic slot (ikaduha, mas layo)
+    swipeAndDrop(servoPlastic, "Plastic-Bin2-Servo3");
+    if (USE_DROP_SENSORS) waitForDrop(IR_PLASTIC, DROP_TIMEOUT_MS);
+    else delay(600); // settle: hulat matagak sa Bin2
+  } else { // Biodegradable/Bin3: walay servo, ilargo ra tagak sa tumoy
+    if (USE_DROP_SENSORS) waitForDrop(IR_BIO, DROP_TIMEOUT_MS);
+    else delay(3500); // full speed = mas paspas maabot sa tumoy (dati 5000ms)
+  }
+  conveyorStop(); // HUNONG kung nahagbong na sa bin (L298N brake)
+  Serial.println("Cycle done.");
+
+  // 3) ACK sa server
+  HTTPClient h2;
+  h2.begin(String(SERVER) + "/api/ack_command.php");
+  h2.addHeader("Content-Type", "application/json");
+  h2.POST("{\"id\":" + String(id) + "}");
+  h2.end();
+}
+
+unsigned long lastFill = 0;
+unsigned long lastBeat = 0;
+void heartbeat(const char* info) {
+  HTTPClient http;
+  http.begin(String(SERVER) + "/api/heartbeat.php");
+  http.addHeader("Content-Type", "application/json");
+  String body = String("{\"device\":\"esp32dev\",\"ip\":\"") + WiFi.localIP().toString() + "\",\"info\":\"" + info + "\"}";
+  http.POST(body);
+  http.end();
+}
+void sendFills() {
+  // kada 5s ipadala ang 3 ka ultrasonic readings sa DB
+  JsonDocument doc;
+  JsonArray arr = doc["fills"].to<JsonArray>();
+  for (auto &u : ultras) {
+    long cm = readCm(u.trig, u.echo);
+    Serial.printf("%s: %ld cm\n", u.type, cm);
+    if (cm < 0) continue;
+    JsonObject o = arr.add<JsonObject>();
+    o["waste_type"] = u.type;
+    o["distance_cm"] = cm;
+  }
+  if (arr.size() == 0) return;
+  String body; serializeJson(doc, body);
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.begin(String(SERVER) + "/api/update_fill.php");
+  http.addHeader("Content-Type", "application/json");
+  int code = http.POST(body);
+  Serial.printf("Fill POST: %d\n", code);
+  http.end();
+}
+
+void loop() {
+  if (WiFi.status() != WL_CONNECTED) { Serial.println("WiFi lost, reconnect..."); WiFi.reconnect(); delay(1000); return; }
+  pollCommand(); // check DB kada loop (FLAP dayon pag naay command!)
+  if (millis() - lastFill > 8000) { lastFill = millis(); sendFills(); } // 8s imbis 5s (dili mag-block sa poll)
+  if (millis() - lastBeat > 15000) { lastBeat = millis(); heartbeat("servos+conveyor+ultra OK"); }
+  delay(200); // 200ms imbis 500ms (mas paspas mo-kuha ug command -> FLAP dayon!)
+}

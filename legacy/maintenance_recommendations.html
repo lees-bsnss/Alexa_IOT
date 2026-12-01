@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collection Recommendations - Maintenance</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>Collection Recommendations</h2>
+                        <p>DSS-based priority collection recommendations</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>DSS Active</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- DSS Recommendations List -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">DSS Priority Collection Recommendations</h2>
+                        <button class="section-link" onclick="refreshData()">
+                            Refresh
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="recommendations-list" id="recommendations-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Calculating DSS priorities...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DSS Explanation -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">How DSS Priority Score Works</h2>
+                    </div>
+                    <div class="dss-explanation">
+                        <p>The Decision Support System (DSS) calculates priority scores based on:</p>
+                        <ul>
+                            <li><strong>Current Fill Level (70% weight):</strong> The current percentage of waste in the bin.</li>
+                            <li><strong>Historical Trend Score (30% weight):</strong> Based on waste accumulation rate over the past 7 days.</li>
+                        </ul>
+                        <p>Priority Score = (0.70 × Fill Level) + (0.30 × Historical Trend Score)</p>
+                        <p>Recommendations:</p>
+                        <ul>
+                            <li><strong>Collect Immediately (≥80%):</strong> Bin requires immediate collection.</li>
+                            <li><strong>High Priority (60-79%):</strong> Bin should be collected soon.</li>
+                            <li><strong>Moderate Priority (40-59%):</strong> Bin can be scheduled for collection.</li>
+                            <li><strong>Low Priority (<40%):</strong> Bin has sufficient capacity.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script>
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('datetime').textContent = now.toLocaleString();
+        }
+
+        function getPriorityClass(score) {
+            if (score >= 80) return 'critical';
+            if (score >= 60) return 'high';
+            if (score >= 40) return 'medium';
+            return 'low';
+        }
+
+        function getPriorityExplanation(item) {
+            if (item.current_fill_level >= 80) {
+                return `High fill level (${item.current_fill_level}%) requires immediate attention.`;
+            } else if (item.historical_trend_score >= 80) {
+                return `Rapid waste accumulation (${item.historical_trend_score}%) detected over past 7 days.`;
+            } else if (item.priority_score >= 60) {
+                return `Moderate priority based on current fill (${item.current_fill_level}%) and trend (${item.historical_trend_score}%).`;
+            } else {
+                return `Low priority - bin has sufficient capacity (${item.current_fill_level}% full).`;
+            }
+        }
+
+        async function fetchRecommendations() {
+            try {
+                const response = await fetch('api/maintenance_dss.php');
+                const data = await response.json();
+
+                const list = document.getElementById('recommendations-list');
+                
+                if (data.dss && data.dss.length > 0) {
+                    list.innerHTML = data.dss.map((item, index) => `
+                        <div class="recommendation-card ${getPriorityClass(item.priority_score)}">
+                            <div class="recommendation-header">
+                                <div class="recommendation-rank">#${item.rank}</div>
+                                <div class="recommendation-title">
+                                    <h3>${item.waste_type} Bin</h3>
+                                    <p>${item.collection_recommendation}</p>
+                                </div>
+                                <div class="recommendation-score">${item.priority_score.toFixed(1)}%</div>
+                            </div>
+                            <div class="recommendation-details">
+                                <div class="detail-item">
+                                    <span class="detail-label">Current Fill Level</span>
+                                    <span class="detail-value">${item.current_fill_level}%</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Historical Trend Score</span>
+                                    <span class="detail-value">${item.historical_trend_score.toFixed(1)}%</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Trend Status</span>
+                                    <span class="detail-value">${item.trend_status === 'calculated' ? 'Calculated' : 'Insufficient History'}</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Last Updated</span>
+                                    <span class="detail-value">${new Date(item.last_updated).toLocaleString()}</span>
+                                </div>
+                            </div>
+                            ${item.recommendation_message ? `
+                            <div class="recommendation-message" style="margin-top:12px;padding:10px 12px;border-radius:8px;background:#F4FBF8;border-left:4px solid #159B73;font-size:13px;font-weight:600;color:#003F38">
+                                ${item.recommendation_message}
+                            </div>` : ''}
+                            <div class="recommendation-explanation">
+                                <p><strong>Why this priority:</strong> ${getPriorityExplanation(item)}</p>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📈</div>
+                            <h3 class="empty-state-title">No DSS Data Available</h3>
+                            <p class="empty-state-description">Insufficient data to calculate collection priorities.</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error fetching recommendations:', error);
+            }
+        }
+
+        function refreshData() {
+            fetchRecommendations();
+        }
+
+        // Initialize
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(fetchRecommendations, 500);
+            setInterval(fetchRecommendations, 10000);
+        });
+    </script>
+</body>
+</html>

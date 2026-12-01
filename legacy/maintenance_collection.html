@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collection Operations - Maintenance</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>Collection Operations</h2>
+                        <p>Start and complete waste collection tasks</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>Operations Active</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- Summary Stats -->
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M4 19V5M4 19h17"></path>
+                                <path d="m7 15 4-4 3 2 5-6"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="bins-needing-collection">0</h3>
+                            <p>Bins Needing Collection</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="in-progress-collections">0</h3>
+                            <p>In Progress</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M12 6v6l4 2"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="completed-today">0</h3>
+                            <p>Completed Today</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bins Needing Collection -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Bins Requiring Collection</h2>
+                        <button class="section-link" onclick="refreshData()">
+                            Refresh
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="collection-tasks-list" id="collection-tasks-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading collection tasks...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Operations -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Recent Collection Operations</h2>
+                    </div>
+                    <div class="collection-list" id="recent-operations">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading recent operations...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script>
+        // Update datetime
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        function getPriorityClass(score) {
+            if (score >= 80) return 'critical';
+            if (score >= 60) return 'high';
+            if (score >= 40) return 'medium';
+            return 'low';
+        }
+
+        function getPriorityLabel(score) {
+            if (score >= 80) return 'Collect Immediately';
+            if (score >= 60) return 'High Priority';
+            if (score >= 40) return 'Moderate Priority';
+            return 'Low Priority';
+        }
+
+        function getStatusClass(fillPercent, status) {
+            if (status === 'In Collection') return 'in-collection';
+            if (fillPercent >= 90 || status === 'Full') return 'full';
+            if (fillPercent >= 70 || status === 'Near Full' || status === 'Almost Full') return 'nearly-full';
+            return 'normal';
+        }
+
+        function getStatusText(fillPercent, status) {
+            if (status === 'In Collection') return 'In Collection';
+            if (fillPercent >= 90 || status === 'Full') return 'Full';
+            if (fillPercent >= 70 || status === 'Near Full' || status === 'Almost Full') return 'Nearly Full';
+            return 'Normal';
+        }
+
+        // Fetch collection data
+        async function fetchCollectionData() {
+            try {
+                const response = await fetch('api/maintenance_collection.php');
+                const data = await response.json();
+
+                // Update stats
+                const binsNeeding = data.bins_needing_collection ? data.bins_needing_collection.length : 0;
+                const inProgress = data.bins_needing_collection ? data.bins_needing_collection.filter(b => b.status === 'In Collection').length : 0;
+                
+                // Calculate completed today
+                const today = new Date().toDateString();
+                const completedToday = data.recent_operations ? data.recent_operations.filter(op => 
+                    op.collection_status === 'completed' && new Date(op.collected_at).toDateString() === today
+                ).length : 0;
+
+                document.getElementById('bins-needing-collection').textContent = binsNeeding;
+                document.getElementById('in-progress-collections').textContent = inProgress;
+                document.getElementById('completed-today').textContent = completedToday;
+
+                // Update collection tasks list
+                const tasksList = document.getElementById('collection-tasks-list');
+                
+                if (data.bins_needing_collection && data.bins_needing_collection.length > 0) {
+                    tasksList.innerHTML = data.bins_needing_collection.map(bin => {
+                        const fillPercent = parseFloat(bin.fill_percent) || 0;
+                        const status = bin.status || 'Normal';
+                        const priorityScore = bin.priority_score ? parseFloat(bin.priority_score) : 0;
+                        const priorityClass = getPriorityClass(priorityScore);
+                        const statusClass = getStatusClass(fillPercent, status);
+                        const statusText = getStatusText(fillPercent, status);
+                        const isInProgress = status === 'In Collection';
+                        
+                        return `
+                            <div class="collection-task-card ${statusClass} ${priorityClass}">
+                                <div class="task-header">
+                                    <div class="task-info">
+                                        <h4>${bin.waste_type} - ${bin.name}</h4>
+                                        <p class="task-detail">DSS Priority: ${priorityScore.toFixed(1)}% - ${getPriorityLabel(priorityScore)}</p>
+                                    </div>
+                                    <span class="task-status ${statusClass}">${statusText}</span>
+                                </div>
+                                <div class="task-metrics">
+                                    <div class="metric">
+                                        <label>Fill Level</label>
+                                        <div class="metric-value">${fillPercent.toFixed(1)}%</div>
+                                    </div>
+                                    <div class="metric">
+                                        <label>Recommendation</label>
+                                        <div class="metric-value">${bin.collection_recommendation || 'N/A'}</div>
+                                    </div>
+                                </div>
+                                <div class="fill-progress-bar">
+                                    <div class="fill-progress ${statusClass}" style="width: ${Math.min(100, fillPercent)}%"></div>
+                                </div>
+                                <div class="task-actions">
+                                    ${!isInProgress ? `
+                                        <button class="btn btn-primary btn-sm" onclick="startCollection(${bin.id}, '${bin.waste_type}')">
+                                            Start Collection
+                                        </button>
+                                    ` : `
+                                        <button class="btn btn-success btn-sm" onclick="completeCollection(${bin.id}, '${bin.waste_type}')">
+                                            Mark Complete
+                                        </button>
+                                    `}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    tasksList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">✓</div>
+                            <h3 class="empty-state-title">No Bins Requiring Collection</h3>
+                            <p class="empty-state-description">All bins are at normal fill levels.</p>
+                        </div>
+                    `;
+                }
+
+                // Update recent operations
+                const opsList = document.getElementById('recent-operations');
+                
+                if (data.recent_operations && data.recent_operations.length > 0) {
+                    opsList.innerHTML = data.recent_operations.map(op => `
+                        <div class="collection-item">
+                            <div class="collection-info">
+                                <h4 class="collection-bin">${op.waste_type} Collection</h4>
+                                <p class="collection-details">${op.bin_name} · ${op.collected_by || 'Unknown'}</p>
+                                <p class="collection-time">${new Date(op.collected_at).toLocaleString()}</p>
+                                ${op.note ? `<p class="collection-note">${op.note}</p>` : ''}
+                            </div>
+                            <span class="collection-status ${op.collection_status}">${op.collection_status}</span>
+                        </div>
+                    `).join('');
+                } else {
+                    opsList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📦</div>
+                            <h3 class="empty-state-title">No Recent Operations</h3>
+                            <p class="empty-state-description">No collection operations recorded yet.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching collection data:', error);
+            }
+        }
+
+        async function startCollection(binId, wasteType) {
+            const note = prompt(`Start collection for ${waste_type} bin? Enter any notes:`);
+            if (note === null) return; // User cancelled
+            
+            try {
+                const response = await fetch('api/maintenance_collection.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'start_collection', bin_id: binId, note: note || 'Collection started' })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.ok) throw new Error(data.error || 'Failed to start collection');
+                alert('Collection started!');
+                fetchCollectionData();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function completeCollection(binId, wasteType) {
+            const note = prompt(`Complete collection for ${wasteType} bin? Enter any notes:`);
+            if (note === null) return; // User cancelled
+            
+            try {
+                const response = await fetch('api/maintenance_collection.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'complete_collection', bin_id: binId, note: note || 'Collection completed' })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.ok) throw new Error(data.error || 'Failed to complete collection');
+                alert('Collection completed!');
+                fetchCollectionData();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function refreshData() {
+            fetchCollectionData();
+        }
+
+        // Initialize
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        // Data fetching will be triggered by maintenance_sidebar.js after auth
+        document.addEventListener('DOMContentLoaded', () => {
+            // Wait for auth to complete
+            setTimeout(fetchCollectionData, 500);
+            setInterval(fetchCollectionData, 10000);
+        });
+    </script>
+</body>
+</html>

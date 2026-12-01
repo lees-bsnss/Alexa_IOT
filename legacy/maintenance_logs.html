@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Logs - Maintenance</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M9 11l3 3L22 4"></path>
+                            <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>Maintenance Logs</h2>
+                        <p>Record and view machine inspections, problems, and maintenance activities</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>Logging Active</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- Summary Stats -->
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 11l3 3L22 4"></path>
+                                <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="total-logs">0</h3>
+                            <p>Total Logs</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M12 6v6l4 2"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="recent-logs">0</h3>
+                            <p>Last 24 Hours</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card warning">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 9v4M12 17h.01"></path>
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="problem-logs">0</h3>
+                            <p>Problems Reported</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Maintenance Log Form -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Record Maintenance Activity</h2>
+                    </div>
+                    <form id="log-form" class="maintenance-log-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="log-activity-type">Activity Type <span class="required">*</span></label>
+                                <select id="log-activity-type" required>
+                                    <option value="">Select activity type</option>
+                                    <option value="machine_inspection">Machine Inspection</option>
+                                    <option value="problem_reported">Problem Reported</option>
+                                    <option value="troubleshooting">Troubleshooting</option>
+                                    <option value="preventive_maintenance">Preventive Maintenance</option>
+                                    <option value="corrective_maintenance">Corrective Maintenance</option>
+                                    <option value="sensor_calibration">Sensor Calibration</option>
+                                    <option value="camera_maintenance">Camera Maintenance</option>
+                                    <option value="motor_maintenance">Motor Maintenance</option>
+                                    <option value="sorting_mechanism">Sorting Mechanism</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="log-related-alert">Related Alert (optional)</label>
+                                <select id="log-related-alert">
+                                    <option value="">None</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="log-description">Description <span class="required">*</span></label>
+                            <textarea id="log-description" rows="4" maxlength="2000" placeholder="Describe the maintenance activity, issue found, actions taken, parts replaced, etc." required></textarea>
+                        </div>
+                        <button type="submit" class="save-btn">Record Maintenance Log</button>
+                        <p id="log-form-message" class="collection-form-message" aria-live="polite"></p>
+                    </form>
+                </div>
+
+                <!-- Maintenance Logs List -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Maintenance Log History</h2>
+                        <button class="section-link" onclick="refreshData()">
+                            Refresh
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="log-list" id="log-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading maintenance logs...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script>
+        // Update datetime
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        function getActivityTypeIcon(type) {
+            const icons = {
+                'machine_inspection': '🔍',
+                'problem_reported': '⚠️',
+                'troubleshooting': '🔧',
+                'preventive_maintenance': '🛡️',
+                'corrective_maintenance': '🔨',
+                'sensor_calibration': '📐',
+                'camera_maintenance': '📷',
+                'motor_maintenance': '⚙️',
+                'sorting_mechanism': '🔄',
+                'other': '📝'
+            };
+            return icons[type] || '📝';
+        }
+
+        function getActivityTypeLabel(type) {
+            const labels = {
+                'machine_inspection': 'Machine Inspection',
+                'problem_reported': 'Problem Reported',
+                'troubleshooting': 'Troubleshooting',
+                'preventive_maintenance': 'Preventive Maintenance',
+                'corrective_maintenance': 'Corrective Maintenance',
+                'sensor_calibration': 'Sensor Calibration',
+                'camera_maintenance': 'Camera Maintenance',
+                'motor_maintenance': 'Motor Maintenance',
+                'sorting_mechanism': 'Sorting Mechanism',
+                'other': 'Other'
+            };
+            return labels[type] || type;
+        }
+
+        // Fetch maintenance logs data
+        async function fetchLogsData() {
+            try {
+                const response = await fetch('api/maintenance_logs.php');
+                const data = await response.json();
+
+                // Update stats
+                document.getElementById('total-logs').textContent = data.stats.total || 0;
+                document.getElementById('recent-logs').textContent = data.stats.recent || 0;
+                
+                // Count problem logs
+                const problemCount = data.logs ? data.logs.filter(log => log.activity_type === 'problem_reported').length : 0;
+                document.getElementById('problem-logs').textContent = problemCount;
+
+                // Populate related alert dropdown
+                try {
+                    const alertResponse = await fetch('api/maintenance_alerts.php');
+                    const alertData = await alertResponse.json();
+                    const alertSelect = document.getElementById('log-related-alert');
+                    if (alertData.alerts && alertData.alerts.length > 0) {
+                        alertSelect.innerHTML = '<option value="">None</option>' + alertData.alerts
+                            .filter(a => a.status === 'open')
+                            .map(a => `<option value="${a.id}">${a.alert_type}: ${a.description.substring(0, 50)}...</option>`)
+                            .join('');
+                    }
+                } catch (e) {
+                    console.warn('Could not load alerts for dropdown:', e);
+                }
+
+                // Update logs list
+                const logList = document.getElementById('log-list');
+                
+                if (data.logs && data.logs.length > 0) {
+                    logList.innerHTML = data.logs.map(log => `
+                        <div class="log-item">
+                            <div class="log-header">
+                                <div class="log-type">
+                                    <span class="log-icon">${getActivityTypeIcon(log.activity_type)}</span>
+                                    <span class="log-type-label">${getActivityTypeLabel(log.activity_type)}</span>
+                                </div>
+                                <div class="log-meta">
+                                    <span class="log-time">${new Date(log.created_at).toLocaleString()}</span>
+                                    <span class="log-by">by ${log.performed_by || 'Unknown'}</span>
+                                </div>
+                            </div>
+                            <div class="log-description">${log.description}</div>
+                            ${log.related_alert_id ? `<div class="log-related">Related to Alert #${log.related_alert_id}</div>` : ''}
+                        </div>
+                    `).join('');
+                } else {
+                    logList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📝</div>
+                            <h3 class="empty-state-title">No Maintenance Logs</h3>
+                            <p class="empty-state-description">No maintenance activities recorded yet.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching logs data:', error);
+            }
+        }
+
+        // Handle form submission
+        document.getElementById('log-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const message = document.getElementById('log-form-message');
+            const button = this.querySelector('button[type="submit"]');
+            button.disabled = true;
+            message.textContent = 'Saving maintenance log…';
+            
+            try {
+                const response = await fetch('api/maintenance_logs.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        activity_type: document.getElementById('log-activity-type').value,
+                        description: document.getElementById('log-description').value,
+                        related_alert_id: document.getElementById('log-related-alert').value || null
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save maintenance log.');
+                this.reset();
+                message.textContent = 'Maintenance log recorded successfully.';
+                message.style.color = 'var(--success)';
+                fetchLogsData();
+            } catch (error) {
+                message.textContent = error.message;
+                message.style.color = 'var(--danger)';
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        function refreshData() {
+            fetchLogsData();
+        }
+
+        // Initialize
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(fetchLogsData, 500);
+            setInterval(fetchLogsData, 10000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alerts - Maintenance</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>System Alerts</h2>
+                        <p>View and handle operational alerts requiring attention</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>Monitoring Active</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- Alert Stats -->
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 9v4M12 17h.01"></path>
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="total-alerts">0</h3>
+                            <p>Total Alerts</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M12 6v6l4 2"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="recent-alerts">0</h3>
+                            <p>Last 24 Hours</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="resolved-alerts">0</h3>
+                            <p>Resolved</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card danger">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 9v4M12 17h.01"></path>
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="open-alerts">0</h3>
+                            <p>Open Alerts</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Unclassified Waste Specific Card -->
+                    <div class="summary-card warning">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path>
+                                <path d="M12 6v6l4 2"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="unclassified-alerts">0</h3>
+                            <p>Unclassified Waste</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alerts List -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Alert History</h2>
+                        <button class="section-link" onclick="refreshData()">
+                            Refresh
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="alert-list" id="alert-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading alerts...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script>
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        async function fetchAlertsData() {
+            try {
+                const response = await fetch('api/maintenance_alerts.php');
+                const data = await response.json();
+
+                // Update stats
+                document.getElementById('total-alerts').textContent = data.stats.total || 0;
+                document.getElementById('recent-alerts').textContent = data.stats.recent || 0;
+                document.getElementById('resolved-alerts').textContent = data.stats.resolved || 0;
+                document.getElementById('unclassified-alerts').textContent = data.stats.unclassified || 0;
+                
+                const openCount = data.alerts ? data.alerts.filter(a => a.status === 'open').length : 0;
+                document.getElementById('open-alerts').textContent = openCount;
+
+                // Update alert list
+                const alertList = document.getElementById('alert-list');
+                
+                if (data.alerts && data.alerts.length > 0) {
+                    const typeNames={unclassified_waste:'Unclassified Waste',low_confidence_classification:'Low-Confidence Classification',dss_priority:'DSS Collection',bin_full:'Bin Full',bin_near_full:'Bin Near Full'};
+                    const comp=a=>a.bin_waste_type||a.waste_type||a.bin_name||'the compartment';
+                    const msg=a=>{
+                        if(a.alert_type==='unclassified_waste')return'An unidentified waste item has been detected. Please physically inspect the waste item.';
+                        if(a.alert_type==='dss_priority')return a.priority==='critical'
+                            ?`The ${comp(a)} compartment needs to be collected immediately.`
+                            :`The ${comp(a)} compartment has reached High Priority. Please collect the waste as soon as possible.`;
+                        if(a.alert_type==='low_confidence_classification')return'A waste item was classified below the confidence threshold and is pending verification.';
+                        if(a.alert_type==='bin_full')return`${a.bin_name||'A bin'} is full and needs collection.`;
+                        if(a.alert_type==='bin_near_full')return`${a.bin_name||'A bin'} is near full.`;
+                        return a.description||'A new alert requires attention.';
+                    };
+                    alertList.innerHTML = data.alerts.map(alert => {
+                        const isWasteAlert = ['unclassified_waste','low_confidence_classification'].includes(alert.alert_type) && alert.review_id;
+                        const imgSrc = alert.detection_image ? (alert.detection_image.includes('/') ? alert.detection_image : 'uploads/' + alert.detection_image) : '';
+                        const physLabel = {pending_physical_inspection:'Pending Physical Inspection',physically_sorted:'Physically Sorted',requires_further_inspection:'Requires Further Inspection'};
+                        return `
+                        <div class="alert-item ${alert.priority} ${alert.status === 'open' ? 'unread' : ''}">
+                            <div class="alert-content">
+                                <h4 class="alert-title">${typeNames[alert.alert_type]||String(alert.alert_type||'').replace(/_/g,' ')}</h4>
+                                <p class="alert-description">${msg(alert)}</p>
+                                ${isWasteAlert ? `
+                                <div style="margin-top:10px;padding:10px;background:#F4FBF8;border-radius:8px;border-left:4px solid #159B73">
+                                    ${imgSrc ? `<img src="${imgSrc}" style="max-width:180px;max-height:140px;object-fit:contain;border-radius:6px;display:block;margin-bottom:8px;background:#fff" alt="Detected waste">` : ''}
+                                    <p style="margin:0 0 4px;font-size:12px;color:#527C78">AI prediction: <strong>${alert.detection_waste_type||'unknown'}</strong> at ${Number(alert.detection_confidence||0).toFixed(1)}% · ${alert.detection_timestamp ? new Date(alert.detection_timestamp).toLocaleString() : ''}</p>
+                                    ${alert.admin_waste_type ? `<p style="margin:0 0 4px;font-size:13px;color:#003F38"><strong>Admin verified:</strong> ${alert.admin_waste_type} — physically inspect and place the waste in the ${alert.admin_waste_type} compartment.</p>` : '<p style="margin:0;font-size:12px;color:#B71C1C">Awaiting Admin classification.</p>'}
+                                    ${alert.physical_status ? `<p style="margin:4px 0 0;font-size:12px"><strong>Handling:</strong> ${physLabel[alert.physical_status]||alert.physical_status}${alert.handled_at?' · '+new Date(alert.handled_at).toLocaleString():''}</p>` : ''}
+                                </div>` : ''}
+                                <p class="alert-time">${new Date(alert.created_at).toLocaleString()}</p>
+                            </div>
+                            <div class="alert-badges">
+                                <span class="alert-badge ${alert.priority}">${({low:'Information',medium:'Warning',high:'High',critical:'Critical'})[alert.priority]||alert.priority}</span>
+                                <span class="alert-badge status-${alert.status}">${alert.status}</span>
+                            </div>
+                            ${isWasteAlert && alert.admin_waste_type ? `
+                            <div class="alert-actions" style="flex-wrap:wrap">
+                                ${alert.physical_status !== 'physically_sorted' ? `<button class="btn btn-primary btn-sm" onclick="setPhysicalStatus(${alert.review_id},'physically_sorted')">Mark Physically Sorted</button>` : ''}
+                                ${alert.physical_status !== 'requires_further_inspection' ? `<button class="btn btn-secondary btn-sm" onclick="setPhysicalStatus(${alert.review_id},'requires_further_inspection')">Needs Further Inspection</button>` : ''}
+                                ${alert.status === 'open' || alert.status === 'acknowledged' || alert.status === 'admin_classified' ? `<button class="btn btn-secondary btn-sm" onclick="resolveAlert(${alert.id})">Resolve</button>` : ''}
+                            </div>` : alert.status === 'open' ? `
+                                <div class="alert-actions">
+                                    <button class="btn btn-primary btn-sm" onclick="acknowledgeAlert(${alert.id})">Acknowledge</button>
+                                    <button class="btn btn-secondary btn-sm" onclick="resolveAlert(${alert.id})">Resolve</button>
+                                </div>
+                            ` : alert.status === 'acknowledged' ? `
+                                <div class="alert-actions">
+                                    <button class="btn btn-secondary btn-sm" onclick="resolveAlert(${alert.id})">Resolve</button>
+                                </div>
+                            ` : ''}
+                        </div>`;
+                    }).join('');
+                } else {
+                    alertList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🔔</div>
+                            <h3 class="empty-state-title">No Alerts</h3>
+                            <p class="empty-state-description">No active alerts at this time.</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error fetching alerts data:', error);
+            }
+        }
+
+        async function acknowledgeAlert(alertId) {
+            try {
+                const response = await fetch('api/maintenance_alerts.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'acknowledge', alert_id: alertId })
+                });
+                const data = await response.json();
+                if (data.ok) {
+                    fetchAlertsData();
+                } else {
+                    alert('Failed to acknowledge: ' + (data.error || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Error acknowledging alert:', error);
+            }
+        }
+
+        async function setPhysicalStatus(reviewId, physicalStatus) {
+            try {
+                const response = await fetch('api/admin_review.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ review_id: reviewId, action: 'physical_status', physical_status: physicalStatus })
+                });
+                const data = await response.json();
+                if (data.ok) {
+                    fetchAlertsData();
+                } else {
+                    alert('Failed to update handling status: ' + (data.error || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Error updating physical status:', error);
+            }
+        }
+
+        async function resolveAlert(alertId) {
+            try {
+                const response = await fetch('api/maintenance_alerts.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'resolve', alert_id: alertId })
+                });
+                const data = await response.json();
+                if (data.ok) {
+                    fetchAlertsData();
+                } else {
+                    alert('Failed to resolve: ' + (data.error || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Error resolving alert:', error);
+            }
+        }
+
+        function refreshData() {
+            fetchAlertsData();
+        }
+
+        // Initialize
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(fetchAlertsData, 500);
+            setInterval(fetchAlertsData, 5000);
+        });
+    </script>
+</body>
+</html>

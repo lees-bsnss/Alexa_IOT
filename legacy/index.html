@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECOBIN CSUCC</title>
+
+    <!-- Custom Browser Tab Logo -->
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: #EFFAF8;
+            color: #073F42;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 250px;
+            background: linear-gradient(180deg, #003F38 0%, #004D43 100%);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            height: 100vh;
+            left: 0;
+            top: 0;
+            box-shadow: 4px 0 20px rgba(0, 63, 56, 0.15);
+        }
+
+        .sidebar-logo {
+            padding: 30px 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(112, 232, 178, 0.1);
+        }
+
+        .sidebar-logo h1 {
+            color: #70E8B2;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .sidebar-logo span {
+            display: block;
+            font-size: 11px;
+            color: rgba(112, 232, 178, 0.7);
+            margin-top: 4px;
+            letter-spacing: 1px;
+        }
+
+        .sidebar-nav {
+            flex: 1;
+            padding: 10px 0;
+            overflow-y: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        .sidebar-nav::-webkit-scrollbar { display: none; }
+
+        .sidebar-logout { flex: 0 0 auto; padding: 12px 0 18px; border-top: 1px solid rgba(112, 232, 178, 0.1); }
+        .sidebar-logout .nav-item { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; }
+        .sidebar-nav { order: 1; }
+        .sidebar-leaf { order: 2; }
+        .sidebar-logout { order: 3; }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 25px;
+            color: rgba(255, 255, 255, 0.8);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-item:hover {
+            background-color: rgba(112, 232, 178, 0.1);
+            color: #70E8B2;
+            border-left-color: #70E8B2;
+        }
+
+        .nav-item.active {
+            background: linear-gradient(90deg, rgba(21, 155, 115, 0.3) 0%, transparent 100%);
+            color: #70E8B2;
+            border-left-color: #159B73;
+        }
+
+        .nav-item svg {
+            width: 18px;
+            height: 18px;
+            margin-right: 12px;
+        }
+
+        .sidebar-leaf {
+            padding: 15px 20px;
+            opacity: 0.2;
+        }
+
+        .sidebar-leaf svg {
+            width: 100%;
+            height: auto;
+        }
+
+        /* Main Content */
+        .main-content {
+            margin-left: 250px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(180deg, #FFFFFF 0%, #DDF7EC 100%);
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0, 63, 56, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #159B73 0%, #70E8B2 50%, #159B73 100%);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .header-logo {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #003F38 0%, #159B73 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 63, 56, 0.2);
+        }
+
+        .header-logo svg {
+            width: 30px;
+            height: 30px;
+        }
+
+        .header-title h2 {
+            font-size: 24px;
+            font-weight: bold;
+            color: #003F38;
+        }
+
+        .header-title p {
+            font-size: 14px;
+            color: #527C78;
+            margin-top: 2px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-indicators {
+            display: flex;
+            gap: 15px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #527C78;
+            background: #DDF7EC;
+            padding: 6px 12px;
+            border-radius: 20px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status-dot.green {
+            background-color: #159B73;
+            box-shadow: 0 0 8px rgba(21, 155, 115, 0.5);
+        }
+
+        .status-dot.orange {
+            background-color: #FF9800;
+        }
+
+        .header-datetime {
+            font-size: 14px;
+            color: #527C78;
+            background: #DDF7EC;
+            padding: 6px 12px;
+            border-radius: 20px;
+        }
+
+        .header-user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #DDF7EC;
+            padding: 8px 16px;
+            border-radius: 25px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #159B73 0%, #70E8B2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 2px 8px rgba(21, 155, 115, 0.3);
+        }
+
+        .user-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #003F38;
+        }
+
+        .user-role {
+            display: block;
+            margin-top: 2px;
+            color: #527C78;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+
+        .role-dashboard { display: none; color: #159B73 !important; font-weight: 600; }
+
+        .logout-btn {
+            background-color: #F44336;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.3s;
+        }
+
+        .logout-btn:hover {
+            background-color: #D32F2F;
+        }
+
+        .logout-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Content Grid */
+        .content-grid {
+            padding: 30px;
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 25px;
+        }
+
+        /* Cards */
+        .card {
+            background-color: #FFFFFF;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 4px 16px rgba(0, 63, 56, 0.08);
+            border: 1px solid #DDF7EC;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #003F38;
+        }
+
+        .card-title svg {
+            width: 24px;
+            height: 24px;
+            stroke: #159B73;
+        }
+
+        /* Dashboard columns */
+        .left-column,
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            min-width: 0;
+        }
+
+        .detection-result {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 12px rgba(0, 63, 56, 0.15);
+            z-index: 10;
+        }
+
+        .detection-label {
+            font-size: 12px;
+            color: #527C78;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+        }
+
+        .detection-type {
+            font-size: 24px;
+            font-weight: 700;
+            color: #003F38;
+            margin-bottom: 8px;
+        }
+
+        .detection-confidence {
+            font-size: 14px;
+            color: #159B73;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .detection-action {
+            font-size: 13px;
+            color: #527C78;
+        }
+
+        .detection-results-section {
+            background: linear-gradient(135deg, #DDF7EC 0%, #FFFFFF 100%);
+            border-radius: 16px;
+            padding: 20px;
+            border: 2px solid rgba(21, 155, 115, 0.2);
+        }
+
+        .detection-results-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            color: #003F38;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .detection-results-header svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .detection-results-content {
+            min-height: 60px;
+        }
+
+        .no-detection {
+            text-align: center;
+            padding: 20px;
+            color: #527C78;
+        }
+
+        .no-detection p {
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .no-detection small {
+            font-size: 12px;
+            color: #70E8B2;
+        }
+
+        .detection-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: white;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(0, 63, 56, 0.1);
+        }
+
+        .detection-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .detection-item-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .detection-item-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .detection-item-icon.paper {
+            background: linear-gradient(135deg, #E3F2FD 0%, #BBDEFB 100%);
+            color: #1976D2;
+        }
+
+        .detection-item-icon.plastic {
+            background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%);
+            color: #388E3C;
+        }
+
+        .detection-item-icon.biodegradable {
+            background: linear-gradient(135deg, #FFF3E0 0%, #FFE0B2 100%);
+            color: #F57C00;
+        }
+
+        .detection-item-icon.unidentified {
+            background: linear-gradient(135deg, #ECEFF1 0%, #CFD8DC 100%);
+            color: #607D8B;
+        }
+
+        .detection-item.unidentified {
+            border: 2px dashed #90A4AE;
+        }
+
+        .detection-item-details h4 {
+            font-size: 14px;
+            color: #003F38;
+            margin: 0 0 4px;
+        }
+
+        .detection-item-details small {
+            font-size: 12px;
+            color: #527C78;
+        }
+
+        .detection-item-confidence {
+            text-align: right;
+        }
+
+        .detection-item-confidence .confidence-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #159B73;
+        }
+
+        .detection-item-confidence .confidence-label {
+            font-size: 11px;
+            color: #527C78;
+        }
+
+        /* Right Column */
+        /* Bin Cards Row */
+        .bin-cards-row {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .bin-levels-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .bin-levels-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #003F38;
+        }
+
+        .bin-levels-title svg {
+            width: 24px;
+            height: 24px;
+            stroke: #159B73;
+        }
+
+        .bin-live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #527C78;
+            background-color: #DDF7EC;
+            padding: 4px 10px;
+            border-radius: 12px;
+        }
+
+        .bin-live-indicator .live-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: #159B73;
+            animation: blink 1s ease-in-out infinite;
+            box-shadow: 0 0 8px rgba(21, 155, 115, 0.5);
+        }
+
+        @keyframes blink {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        .bin-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .bin-card {
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 63, 56, 0.08);
+            text-align: center;
+            border: 1px solid rgba(21, 155, 115, 0.1);
+        }
+
+        .bin-card.paper {
+            background: linear-gradient(135deg, #DDF7EC 0%, #C8E6D8 100%);
+        }
+
+        .bin-card.plastic {
+            background: linear-gradient(135deg, #E8F5E9 0%, #DDF7EC 100%);
+        }
+
+        .bin-card.biodegradable {
+            background: linear-gradient(135deg, #C8E6D8 0%, #A8D5BA 100%);
+        }
+
+        .bin-icon {
+            width: 50px;
+            height: 50px;
+            margin: 0 auto 15px;
+        }
+
+        .bin-icon svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .bin-percentage {
+            font-size: 28px;
+            font-weight: bold;
+            color: #003F38;
+            margin-bottom: 5px;
+        }
+
+        .bin-status {
+            font-size: 14px;
+            color: #527C78;
+            margin-bottom: 10px;
+        }
+
+        .bin-name {
+            font-size: 13px;
+            font-weight: 500;
+            color: #003F38;
+            margin-top: 5px;
+        }
+
+        .bin-detected-count {
+            font-size: 12px;
+            color: #527C78;
+            margin-top: 6px;
+            padding: 4px 10px;
+            background: #DDF7EC;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .bin-status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+
+        .bin-status-dot.green {
+            background-color: #159B73;
+        }
+
+        .bin-status-dot.orange {
+            background-color: #FF9800;
+        }
+
+        /* Recent Detections Card */
+        .recent-detections-card {
+            flex: 1;
+        }
+
+        .card-header-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .view-all-link {
+            color: #159B73;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .view-all-link:hover {
+            text-decoration: underline;
+        }
+
+        .detections-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .detections-table th {
+            text-align: left;
+            padding: 12px 8px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #527C78;
+            border-bottom: 2px solid #DDF7EC;
+        }
+
+        .detections-table td {
+            padding: 12px 8px;
+            font-size: 13px;
+            color: #003F42;
+            border-bottom: 1px solid #DDF7EC;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #527C78;
+        }
+
+        .empty-state svg {
+            width: 60px;
+            height: 60px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+        }
+
+        /* DSS Card */
+        #dssResults {
+            color: #003F42;
+        }
+
+        #dssResults div {
+            padding: 12px 0;
+            border-bottom: 1px solid #DDF7EC;
+        }
+
+        #dssResults strong {
+            color: #159B73;
+        }
+
+        /* Active Alerts Card */
+        #activeAlerts {
+            color: #003F42;
+        }
+
+        #activeAlerts a {
+            color: #159B73;
+            text-decoration: none;
+        }
+
+        #activeAlerts a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .bin-cards {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            body { display: block; }
+            .sidebar {
+                position: sticky;
+                z-index: 10;
+                top: 0;
+                width: 100%;
+                height: auto;
+                min-height: 58px;
+                flex-direction: row;
+                align-items: center;
+            }
+
+            .sidebar-logo {
+                flex: 0 0 auto;
+                padding: 10px 12px;
+                border-bottom: none;
+                border-right: 1px solid rgba(112, 232, 178, 0.1);
+            }
+
+            .sidebar-logo h1 {
+                font-size: 15px;
+                letter-spacing: 1px;
+            }
+
+            .sidebar-logo span {
+                display: none;
+            }
+
+            .sidebar-nav {
+                display: flex;
+                min-width: 0;
+                flex: 1;
+                overflow-x: auto;
+                padding: 0;
+                scrollbar-width: thin;
+                overflow-y: hidden;
+            }
+
+            .sidebar-logout { flex: 0 0 auto; padding: 0; border-top: 0; }
+            .sidebar-logout .nav-item { width: auto; white-space: nowrap; }
+
+            .nav-item {
+                flex: 0 0 auto;
+                gap: 6px;
+                padding: 12px 10px;
+                font-size: 12px;
+                white-space: nowrap;
+                border-left: none;
+            }
+
+            .nav-item span {
+                display: inline;
+            }
+
+            .nav-item svg {
+                width: 16px;
+                height: 16px;
+                margin-right: 0;
+            }
+
+            .main-content {
+                width: 100%;
+                min-width: 0;
+                margin-left: 0;
+            }
+
+            .sidebar-leaf {
+                display: none;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                align-items: flex-start;
+            }
+
+            .header-right {
+                flex-wrap: wrap;
+                gap: 15px;
+            }
+
+            .content-grid {
+                min-width: 0;
+                padding: 16px;
+            }
+
+            .card { min-width: 0; max-width: 100%; padding: 20px; }
+
+            .bin-cards {
+                grid-template-columns: 1fr;
+            }
+
+        }
+
+        @media (max-width: 420px) {
+            .sidebar-logo { padding: 9px 9px; }
+            .sidebar-logo h1 { font-size: 13px; letter-spacing: .5px; }
+            .nav-item { padding: 11px 8px; font-size: 11px; }
+            .header { padding: 16px; }
+            .header-left { gap: 12px; }
+            .header-title h2 { font-size: 20px; }
+            .header-right { width: 100%; gap: 10px; }
+            .content-grid { padding: 12px; }
+            .card { padding: 16px; }
+            .detections-table th, .detections-table td { padding: 9px 4px; font-size: 11px; }
+        }
+
+        /* View System */
+        .view-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 30px;
+        }
+
+        .view {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .view-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid #DDF7EC;
+        }
+
+        .view-title {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .view-title svg {
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+        }
+
+        .view-title h2 {
+            font-size: 24px;
+            font-weight: bold;
+            color: #003F38;
+            margin: 0;
+        }
+
+        .view-title p {
+            font-size: 14px;
+            color: #527C78;
+            margin: 4px 0 0;
+        }
+
+        /* Responsive for views */
+        @media (max-width: 768px) {
+            .view-container {
+                padding: 20px 16px;
+            }
+
+            .view-header {
+                flex-direction: column;
+                gap: 12px;
+                align-items: flex-start;
+            }
+
+            .view-title svg {
+                width: 32px;
+                height: 32px;
+            }
+
+            .view-title h2 {
+                font-size: 20px;
+            }
+        }
+
+        @media (max-width: 420px) {
+            .view-container {
+                padding: 16px 12px;
+            }
+        }
+
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <h1>CSUCC</h1>
+            <span>Smart Waste Monitoring</span>
+        </div>
+<nav class="sidebar-nav">
+            <a href="index.html" class="nav-item active" data-view="dashboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+                <span>Dashboard</span>
+            </a>
+            <a href="monitoring.html" class="nav-item" data-view="monitoring">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 15l3-3 3 2 4-5"></path></svg><span>Bin Monitoring</span></a>
+            <a href="classification_records.html" class="nav-item" data-view="classifications">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M14 3v5h5M8 13h8M8 17h8"></path></svg><span>Classification Records</span></a>
+            <a href="alerts.html" class="nav-item" data-view="alerts">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg><span>Alerts</span></a>
+            <a href="collection_reports.html" class="nav-item" data-view="reports">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h17"></path><path d="m7 15 4-4 3 2 5-6"></path></svg><span>Collection Reports</span></a>
+            <a href="users.html" class="nav-item" data-view="users">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                <span>User Management</span>
+            </a>
+            <a href="settings.html" class="nav-item" data-view="settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 0-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span>Settings</span>
+            </a>
+        </nav>
+        <div class="sidebar-logout"><button type="button" class="nav-item" id="sidebarLogout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg><span>Logout</span></button></div>
+        <div class="sidebar-leaf">
+            <svg viewBox="0 0 100 100" fill="none" stroke="white" stroke-width="1">
+                <path d="M50 10 Q30 30 30 50 Q30 70 50 90 Q70 70 70 50 Q70 30 50 10"></path>
+                <path d="M50 30 Q40 40 40 50 Q40 60 50 70 Q60 60 60 50 Q60 40 50 30"></path>
+                <line x1="50" y1="90" x2="50" y2="95"></line>
+            </svg>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="header-logo">
+                    <svg viewBox="0 0 24 24" fill="white">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                    </svg>
+                </div>
+                <div class="header-title">
+                    <h2>ECOBIN CSUCC</h2>
+                    <p>Smart Waste Monitoring and Decision Support System</p>
+                    <p id="roleDashboard" class="role-dashboard"></p>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="status-indicators">
+                    <div class="status-item">
+                        <span class="status-dot green"></span>
+                        <span>Collecting news...</span>
+                    </div>
+                </div>
+                <div class="header-datetime" id="datetime"></div>
+                <div class="header-user">
+                    <div class="user-avatar">C</div>
+                    <span><span class="user-name">claresse</span><span id="userRole" class="user-role"></span></span>
+                </div>
+            </div>
+        </header>
+
+        <!-- View Container -->
+        <div class="view-container" id="viewContainer">
+            <!-- Dashboard View (Default) -->
+            <section class="view active" id="view-dashboard" data-view="dashboard">
+                <!-- Content Grid -->
+                <div class="content-grid">
+                    <!-- Left Column -->
+                    <div class="left-column">
+                        <!-- Detection Results Display -->
+                        <div class="detection-results-section">
+                            <div class="detection-results-header">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2">
+                                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                                </svg>
+                                <span>Detection Results</span>
+                            </div>
+                            <div class="detection-results-content" id="detection-results-content">
+                                <div class="no-detection">
+                                    <p>No detection yet</p>
+                                    <small>Waiting for a detection...</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Detections Card -->
+                        <div class="card recent-detections-card">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <polyline points="12 6 12 12 16 14"></polyline>
+                                    </svg>
+                                    Recent Detections
+                                </div>
+                                <div class="card-header-right">
+                                    <a href="#" class="view-all-link">View All →</a>
+                                </div>
+                            </div>
+                            <table class="detections-table">
+                                <thead>
+                                    <tr>
+                                        <th>TIME</th>
+                                        <th>TYPE</th>
+                                        <th>CONF.</th>
+                                        <th>ACTION</th>
+                                        <th>GATE</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                </tbody>
+                            </table>
+                            <div class="empty-state">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                                    <line x1="10" y1="9" x2="8" y2="9"></line>
+                                </svg>
+                                <p>No detections yet.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div class="right-column">
+
+                        <!-- Bin Fill Levels -->
+                        <div class="bin-cards-row">
+                            <div class="bin-levels-header">
+                                <div class="bin-levels-title">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2">
+                                        <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                                        <path d="M16 10a4 4 0 0 1-8 0"></path>
+                                    </svg>
+                                    Bin Fill Levels
+                                </div>
+                                <div class="bin-live-indicator">
+                                    <span class="live-dot"></span>
+                                    Live
+                                </div>
+                            </div>
+                            <div class="bin-cards">
+                                <div class="bin-card paper" data-bin-id="1">
+                                    <div class="bin-icon">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                            <polyline points="14 2 14 8 20 8"></polyline>
+                                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                                        </svg>
+                                    </div>
+                                    <div class="bin-percentage">0.0%</div>
+                                    <div class="bin-status">
+                                        <span class="bin-status-dot green"></span>
+                                        EMPTY
+                                    </div>
+                                    <div class="bin-name">Bin 1 - Paper</div>
+                                    <div class="bin-detected-count" id="paper-detection-count">Detected: 0</div>
+                                </div>
+                                <div class="bin-card plastic" data-bin-id="2">
+                                    <div class="bin-icon">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2">
+                                            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                                            <path d="M16 10a4 4 0 0 1-8 0"></path>
+                                        </svg>
+                                    </div>
+                                    <div class="bin-percentage">0.0%</div>
+                                    <div class="bin-status">
+                                        <span class="bin-status-dot green"></span>
+                                        EMPTY
+                                    </div>
+                                    <div class="bin-name">Bin 2 - Plastic</div>
+                                    <div class="bin-detected-count" id="plastic-detection-count">Detected: 0</div>
+                                </div>
+                                <div class="bin-card biodegradable" data-bin-id="3">
+                                    <div class="bin-icon">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2">
+                                            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                                            <path d="M2 17l10 5 10-5"></path>
+                                            <path d="M2 12l10 5 10-5"></path>
+                                        </svg>
+                                    </div>
+                                    <div class="bin-percentage">0.0%</div>
+                                    <div class="bin-status">
+                                        <span class="bin-status-dot green"></span>
+                                        EMPTY
+                                    </div>
+                                    <div class="bin-name">Bin 3 - Biodegradable</div>
+                                    <div class="bin-detected-count" id="biodegradable-detection-count">Detected: 0</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- DSS results are calculated by api/dss_priority.php from actual sensor history. -->
+                        <div class="card">
+                            <div class="card-header"><div class="card-title">DSS – Waste Collection Priority</div></div>
+                            <div id="dssResults" style="padding:16px">Waiting for sensor data…</div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header"><div class="card-title">Alerts</div></div>
+                            <div id="activeAlerts" style="padding:16px">No active alerts.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Placeholder Views for other navigation items -->
+            <section class="view" id="view-monitoring" data-view="monitoring">
+                <div class="view-header">
+                    <div class="view-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 15l3-3 3 2 4-5"></path></svg>
+                        <div>
+                            <h2>Bin Monitoring</h2>
+                            <p>Live bin fill levels and sensor status</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div style="text-align:center;padding:60px 20px;color:#527C78">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:16px;opacity:0.5"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 15l3-3 3 2 4-5"></path></svg>
+                        <p style="font-size:16px">Bin Monitoring view - integrate monitoring.html content here</p>
+                        <p style="font-size:13px;margin-top:8px">This view can be expanded with full monitoring functionality</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" id="view-classifications" data-view="classifications">
+                <div class="view-header">
+                    <div class="view-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M14 3v5h5M8 13h8M8 17h8"></path></svg>
+                        <div>
+                            <h2>Classification Records</h2>
+                            <p>AI waste classification history and records</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div style="text-align:center;padding:60px 20px;color:#527C78">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:16px;opacity:0.5"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M14 3v5h5M8 13h8M8 17h8"></path></svg>
+                        <p style="font-size:16px">Classification Records view - integrate classification_records.html content here</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" id="view-alerts" data-view="alerts">
+                <div class="view-header">
+                    <div class="view-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg>
+                        <div>
+                            <h2>Alerts</h2>
+                            <p>System alerts and notifications</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div style="text-align:center;padding:60px 20px;color:#527C78">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:16px;opacity:0.5"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg>
+                        <p style="font-size:16px">Alerts view - integrate alerts.html content here</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" id="view-reports" data-view="reports">
+                <div class="view-header">
+                    <div class="view-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2"><path d="M4 19V5M4 19h17"></path><path d="m7 15 4-4 3 2 5-6"></path></svg>
+                        <div>
+                            <h2>Collection Reports</h2>
+                            <p>Waste collection reports and analytics</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div style="text-align:center;padding:60px 20px;color:#527C78">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:16px;opacity:0.5"><path d="M4 19V5M4 19h17"></path><path d="m7 15 4-4 3 2 5-6"></path></svg>
+                        <p style="font-size:16px">Collection Reports view - integrate collection_reports.html content here</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" id="view-users" data-view="users">
+                <div class="view-header">
+                    <div class="view-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2"><circle cx="9" cy="8" r="3"></circle><path d="M3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M18 14a5 5 0 0 1 3 5"></path></svg>
+                        <div>
+                            <h2>User Management</h2>
+                            <p>Admin only - manage user accounts</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div style="text-align:center;padding:60px 20px;color:#527C78">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:16px;opacity:0.5"><circle cx="9" cy="8" r="3"></circle><path d="M3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M18 14a5 5 0 0 1 3 5"></path></svg>
+                        <p style="font-size:16px">User Management view - integrate users.html content here</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" id="view-settings" data-view="settings">
+                <div class="view-header">
+                    <div class="view-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#159B73" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        <div>
+                            <h2>Settings</h2>
+                            <p>System configuration and preferences</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div style="text-align:center;padding:60px 20px;color:#527C78">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:16px;opacity:0.5"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        <p style="font-size:16px">Settings view - integrate settings.html content here</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        let currentUser = null;
+
+        function addRoleNavigation(isAdmin) {
+            document.querySelectorAll('[data-admin-link]').forEach(a => { a.hidden = !isAdmin; });
+        }
+
+        document.getElementById('sidebarLogout').addEventListener('click', async function () {
+            try { await fetch('api/logout.php', { method: 'POST', credentials: 'same-origin' }); }
+            finally { window.location.href = 'login.html'; }
+        });
+
+        const sidebarNav = document.querySelector('.sidebar-nav');
+        const sidebarLogout = document.getElementById('sidebarLogout');
+        const sidebarLogoutArea = document.querySelector('.sidebar-logout');
+        function placeSidebarLogout() {
+            if (window.matchMedia('(max-width: 768px)').matches) {
+                if (sidebarLogout.parentNode !== sidebarNav) sidebarNav.appendChild(sidebarLogout);
+            } else if (sidebarLogout.parentNode !== sidebarLogoutArea) {
+                sidebarLogoutArea.appendChild(sidebarLogout);
+            }
+        }
+        placeSidebarLogout();
+        window.addEventListener('resize', placeSidebarLogout);
+
+        // Check authentication
+        async function checkAuth() {
+            try {
+                const response = await fetch('api/check_auth.php');
+                const data = await response.json();
+
+                if (!data.logged_in) {
+                    window.location.href = 'login.html';
+                    return false;
+                }
+
+                if (data.user.role !== 'admin') {
+                    window.location.href = 'maintenance_dashboard.html';
+                    return false;
+                }
+
+                // Update user display
+                if (data.user) {
+                    currentUser = data.user;
+                    document.querySelector('.user-avatar').textContent = data.user.username.charAt(0).toUpperCase();
+                    document.querySelector('.user-name').textContent = data.user.username;
+                    const isAdmin = data.user.role === 'admin';
+                    document.getElementById('userRole').textContent = isAdmin ? 'Admin' : 'Maintenance Staff';
+                    const roleHeading = document.getElementById('roleDashboard');
+                    roleHeading.textContent = isAdmin ? 'Admin Dashboard' : 'Maintenance Staff Dashboard';
+                    roleHeading.style.display = 'block';
+                    addRoleNavigation(isAdmin);
+                }
+
+                return true;
+            } catch (error) {
+                console.error('Auth check failed:', error);
+                window.location.href = 'login.html';
+                return false;
+            }
+        }
+
+        // Update datetime
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        // Fetch dashboard data from API
+        async function fetchDashboardData() {
+            try {
+                const response = await fetch('api/get_status.php');
+                const data = await response.json();
+
+                // Update bin fill levels
+                if (data.bins && data.bins.length > 0) {
+                    updateBinLevels(data.bins);
+                }
+
+                // Update recent detections
+                if (data.recent_detections && data.recent_detections.length > 0) {
+                    updateRecentDetections(data.recent_detections);
+                }
+
+                updateDssResults(data.dss_results || []);
+                updateActiveAlerts(data.alerts || [], data.manual_reviews || []);
+
+            } catch (error) {
+                console.error('Error fetching dashboard data:', error);
+            }
+        }
+
+        // Update bin fill levels
+        function updateBinLevels(bins) {
+            bins.forEach(bin => {
+                const binCard = document.querySelector(`.bin-card[data-bin-id="${bin.id}"]`);
+                if (binCard) {
+                    const percentage = binCard.querySelector('.bin-percentage');
+                    const status = binCard.querySelector('.bin-status');
+
+                    percentage.textContent = `${bin.fill_percent}%`;
+                    status.innerHTML = `<span class="bin-status-dot ${getStatusColor(bin.status)}"></span>${bin.status}`;
+                }
+            });
+        }
+
+        // Get status color class
+        function getStatusColor(status) {
+            switch(status) {
+                case 'Empty':
+                case 'Normal':
+                    return 'green';
+                case 'Half':
+                case 'Near Full':
+                    return 'orange';
+                case 'Almost Full':
+                case 'Full':
+                    return 'red';
+                default:
+                    return 'green';
+            }
+        }
+
+        function updateDssResults(results) {
+            const target = document.getElementById('dssResults');
+            if (!target) return;
+            if (!results.length) { target.textContent = 'No compartment records are available.'; return; }
+            target.innerHTML = results.map(r => {
+                const band = r.priority_score >= 80 ? '#B71C1C' : r.priority_score >= 60 ? '#E65100' : r.priority_score >= 40 ? '#8D6E00' : '#2E7D32';
+                return `
+                <div style="padding:12px 0;border-bottom:1px solid #e5e7eb">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                        <strong>${r.rank}. ${r.waste_type}</strong>
+                        <strong style="color:${band}">${r.collection_recommendation}</strong>
+                    </div>
+                    <div style="margin:6px 0;padding:8px 10px;border-left:4px solid ${band};background:#F4FBF8;border-radius:6px;font-size:13px;color:#003F38">${r.recommendation_message || ''}</div>
+                    <small style="color:#527C78">Priority Score: <strong>${Number(r.priority_score).toFixed(1)}</strong> | Fill Level: ${Number(r.current_fill_level).toFixed(1)}% | Historical Trend: ${Number(r.historical_trend_score).toFixed(1)}${r.last_updated ? ` | Updated: ${new Date(String(r.last_updated).replace(' ','T')).toLocaleString()}` : ''}</small>
+                    ${r.trend_status === 'insufficient_history' ? '<br><small>Historical trend is neutral until at least two readings are available within seven days.</small>' : ''}
+                </div>`;
+            }).join('');
+        }
+
+        function updateActiveAlerts(alerts, reviews) {
+            const target = document.getElementById('activeAlerts');
+            if (!target) return;
+            const items = alerts.map(a => `<div style="padding:6px 0"><strong>${a.priority.toUpperCase()}</strong>: ${a.description}</div>`);
+            if (reviews.length) items.unshift(`<div style="padding:6px 0"><strong>${reviews.length}</strong> low-confidence classification(s) need review. <a href="alerts.html">Review in Alerts</a></div>`);
+            target.innerHTML = items.length ? items.join('') : 'No active alerts.';
+        }
+
+        // Update recent detections table
+        function updateRecentDetections(detections) {
+            const tbody = document.querySelector('.detections-table tbody');
+            const emptyState = document.querySelector('.empty-state');
+
+            if (detections.length > 0) {
+                emptyState.style.display = 'none';
+                tbody.innerHTML = '';
+
+                detections.forEach(detection => {
+                    const row = document.createElement('tr');
+                    const time = new Date(detection.created_at).toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+
+                    row.innerHTML = `
+                        <td>${time}</td>
+                        <td>${detection.waste_type}</td>
+                        <td>${detection.confidence}%</td>
+                        <td>${actionLabel(detection.action_taken)}</td>
+                        <td>${detection.gate_angle || '-'}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } else {
+                emptyState.style.display = 'block';
+                tbody.innerHTML = '';
+            }
+        }
+
+        function actionLabel(v) {
+            const m = {
+                QUEUED_FOR_SORTING: 'Queued for Sorting',
+                SORTED_ON_DEVICE: 'Sorted on Device',
+                REJECTED_LOW_CONFIDENCE: 'Pending Review',
+                UNCLASSIFIED_WASTE: 'Unclassified Waste',
+                MANUALLY_CONFIRMED_FOR_SORTING: 'Manually Confirmed',
+                MANUALLY_RECLASSIFIED_FOR_SORTING: 'Manually Reclassified',
+                BLOCKED_BIN_FULL: 'Blocked - Bin Full',
+                UNIDENTIFIED_OBJECT: 'Unclassified Waste'
+            };
+            return m[v] || v || '—';
+        }
+
+        let detectionCounts = {
+            paper: 0,
+            plastic: 0,
+            biodegradable: 0
+        };
+
+        async function updateDetectionDisplay() {
+            try {
+                const response = await fetch('api/latest_detection.php');
+                const result = await response.json();
+                
+                const detectionResultsContent = document.getElementById('detection-results-content');
+
+                if (result.ok) {
+                    // Update detection results section on the right
+                    const wasteType = result.waste_type.toLowerCase();
+                    const isUnidentified = wasteType === 'unidentified';
+                    const icon = isUnidentified ? '❓' : wasteType === 'paper' ? '📄' : wasteType === 'plastic' ? '🛍️' : '🍃';
+                    
+                    detectionResultsContent.innerHTML = `
+                        <div class="detection-item ${isUnidentified ? 'unidentified' : ''}">
+                            <div class="detection-item-info">
+                                <div class="detection-item-icon ${isUnidentified ? 'unidentified' : wasteType}">${icon}</div>
+                                <div class="detection-item-details">
+                                    <h4>${isUnidentified ? 'Unidentified Object' : result.waste_type}</h4>
+                                    <small>${actionLabel(result.action_taken)}</small>
+                                </div>
+                            </div>
+                            <div class="detection-item-confidence">
+                                <div class="confidence-value">${result.confidence.toFixed(1)}%</div>
+                                <div class="confidence-label">Confidence</div>
+                            </div>
+                        </div>
+                    `;
+
+                    // Only update bin counts for identified objects
+                    if (!isUnidentified) {
+                        if (wasteType === 'paper') {
+                            detectionCounts.paper++;
+                            document.getElementById('paper-detection-count').textContent = `Detected: ${detectionCounts.paper}`;
+                        } else if (wasteType === 'plastic') {
+                            detectionCounts.plastic++;
+                            document.getElementById('plastic-detection-count').textContent = `Detected: ${detectionCounts.plastic}`;
+                        } else if (wasteType === 'biodegradable') {
+                            detectionCounts.biodegradable++;
+                            document.getElementById('biodegradable-detection-count').textContent = `Detected: ${detectionCounts.biodegradable}`;
+                        }
+                    }
+                } else {
+                    detectionResultsContent.innerHTML = `
+                        <div class="no-detection">
+                            <p>No detection yet</p>
+                            <small>Waiting for a detection...</small>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error fetching detection result:', error);
+            }
+        }
+
+        // Initialize
+        checkAuth().then(isAuthenticated => {
+            if (isAuthenticated) {
+                updateDateTime();
+                setInterval(updateDateTime, 1000);
+
+                // Poll dashboard data every 2 seconds
+                fetchDashboardData();
+                setInterval(fetchDashboardData, 2000);
+
+                // Poll detection results every 2 seconds
+                updateDetectionDisplay();
+                setInterval(updateDetectionDisplay, 2000);
+            }
+        });
+    </script>
+    <script src="js/notifications.js" defer></script>
+</body>
+</html>

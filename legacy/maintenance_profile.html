@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - Maintenance</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>My Profile</h2>
+                        <p>Your account information and settings</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>Account Active</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- Profile Card -->
+                <div class="profile-card">
+                    <div class="profile-header">
+                        <div class="profile-avatar" id="profile-avatar">M</div>
+                        <div class="profile-info">
+                            <h2 id="profile-username">Maintenance User</h2>
+                            <p id="profile-email">maintenance@ecobin.com</p>
+                            <span class="profile-role" id="profile-role">Maintenance Staff</span>
+                        </div>
+                    </div>
+
+                    <div class="profile-details">
+                        <div class="detail-item">
+                            <label>Username</label>
+                            <input type="text" id="username" readonly>
+                        </div>
+                        <div class="detail-item">
+                            <label>Email</label>
+                            <input type="email" id="email" readonly>
+                        </div>
+                        <div class="detail-item">
+                            <label>Role</label>
+                            <input type="text" id="role" readonly>
+                        </div>
+                        <div class="detail-item">
+                            <label>Account Created</label>
+                            <input type="text" id="created-at" readonly>
+                        </div>
+                    </div>
+
+                    <div class="profile-actions">
+                        <button class="btn btn-secondary" id="change-password">Change Password</button>
+                    </div>
+                </div>
+
+                <!-- Change Password Modal -->
+                <div class="modal-overlay" id="password-modal">
+                    <div class="modal">
+                        <div class="modal-header">
+                            <h3>Change Password</h3>
+                            <button class="modal-close" id="close-modal">&times;</button>
+                        </div>
+                        <form id="password-form">
+                            <div class="form-group">
+                                <label for="current-password">Current Password <span class="required">*</span></label>
+                                <input type="password" id="current-password" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="new-password">New Password <span class="required">*</span></label>
+                                <input type="password" id="new-password" required minlength="8">
+                            </div>
+                            <div class="form-group">
+                                <label for="confirm-password">Confirm New Password <span class="required">*</span></label>
+                                <input type="password" id="confirm-password" required>
+                            </div>
+                            <p id="password-message" class="collection-form-message"></p>
+                            <div class="modal-actions">
+                                <button type="button" class="btn btn-secondary" id="cancel-password">Cancel</button>
+                                <button type="submit" class="btn btn-primary">Update Password</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script>
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        // Fetch and populate user profile data
+        async function loadProfile() {
+            try {
+                const response = await fetch('api/check_auth.php');
+                const data = await response.json();
+                if (data.logged_in && data.user) {
+                    const user = data.user;
+                    
+                    // Populate profile header
+                    document.getElementById('profile-avatar').textContent = user.username.charAt(0).toUpperCase();
+                    document.getElementById('profile-username').textContent = user.username;
+                    document.getElementById('profile-email').textContent = user.email;
+                    document.getElementById('profile-role').textContent = user.role.charAt(0).toUpperCase() + user.role.slice(1) + ' Staff';
+                    
+                    // Populate form fields
+                    document.getElementById('username').value = user.username;
+                    document.getElementById('email').value = user.email;
+                    document.getElementById('role').value = user.role.charAt(0).toUpperCase() + user.role.slice(1);
+                    
+                    // Fetch created_at from database if available
+                    try {
+                        const profileRes = await fetch('api/profile.php');
+                        const profileData = await profileRes.json();
+                        if (profileData.ok && profileData.user && profileData.user.created_at) {
+                            document.getElementById('created-at').value = new Date(profileData.user.created_at).toLocaleDateString('en-US', {
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric'
+                            });
+                        }
+                    } catch (e) {
+                        document.getElementById('created-at').value = '—';
+                    }
+                    
+                    // Update header user info
+                    document.getElementById('user-avatar').textContent = user.username.charAt(0).toUpperCase();
+                    document.getElementById('user-name').textContent = user.username;
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+            }
+        }
+
+        // Modal functions
+        function openModal() {
+            document.getElementById('password-modal').classList.add('active');
+            document.getElementById('current-password').focus();
+        }
+
+        function closeModal() {
+            document.getElementById('password-modal').classList.remove('active');
+            document.getElementById('password-form').reset();
+            document.getElementById('password-message').textContent = '';
+        }
+
+        document.getElementById('change-password').addEventListener('click', openModal);
+        document.getElementById('close-modal').addEventListener('click', closeModal);
+        document.getElementById('cancel-password').addEventListener('click', closeModal);
+
+        document.getElementById('password-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const message = document.getElementById('password-message');
+            const button = this.querySelector('button[type="submit"]');
+            
+            const current = document.getElementById('current-password').value;
+            const newPass = document.getElementById('new-password').value;
+            const confirm = document.getElementById('confirm-password').value;
+
+            if (newPass !== confirm) {
+                message.textContent = 'New passwords do not match.';
+                message.style.color = 'var(--danger)';
+                return;
+            }
+
+            if (newPass.length < 8) {
+                message.textContent = 'New password must be at least 8 characters.';
+                message.style.color = 'var(--danger)';
+                return;
+            }
+
+            button.disabled = true;
+            message.textContent = 'Updating password…';
+
+            try {
+                const response = await fetch('api/change_password.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ current_password: current, new_password: newPass })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.ok) throw new Error(data.error || 'Failed to change password.');
+                message.textContent = 'Password updated successfully!';
+                message.style.color = 'var(--success)';
+                setTimeout(closeModal, 1500);
+            } catch (error) {
+                message.textContent = error.message;
+                message.style.color = 'var(--danger)';
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        // Initialize
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProfile();
+        });
+    </script>
+</body>
+</html>

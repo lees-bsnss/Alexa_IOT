@@ -1,0 +1,43 @@
+<!doctype html><html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="theme-color" content="#062c27">
+        <title>ECOBIN CSUCC</title>
+
+    <!-- Custom Browser Tab Logo -->
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+        <link rel="stylesheet" href="css/operations.css">
+        <link rel="stylesheet" href="css/shared_sidebar.css">
+    </head>
+    <body data-page="monitoring">
+        <main class="shell">
+            <header class="topbar">
+                <a class="brand" href="maintenance_dashboard.html">SMART <b>WASTE</b> / MONITORING</a>
+                <span class="identity" id="session-user">Checking session…</span>
+            </header>
+            <nav class="nav" aria-label="Main navigation">
+                <a href="admin_dashboard.html" data-admin-link>Admin Dashboard</a>
+                <a href="maintenance_dashboard.html">Maintenance Dashboard</a>
+                <a aria-current="page" href="monitoring.html">Bin Monitoring</a>
+                <a href="classification_records.html">Classifications</a>
+                <a href="alerts.html">Alerts</a>
+                <a href="collection_reports.html">Reports</a>
+                <button id="logout">Logout</button>
+            </nav>
+            <header class="heading">
+                <div>
+                    <p class="eyebrow">Connected collection points</p>
+                    <h1>Bin monitoring</h1>
+                    <p>Fill level, distance, device status, last update and the current DSS collection ranking.</p>
+                </div>
+            </header>
+            <div id="content">
+                <p class="loading">Loading bin readings…</p>
+            </div>
+        </main>
+        <script src="js/operations.js" defer></script>
+        <script src="js/shared_sidebar.js" defer></script>
+        <script src="js/notifications.js" defer></script>
+    </body>
+</html>

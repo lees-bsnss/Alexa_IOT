@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Machine & Bin Monitoring - Maintenance</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>Machine & Bin Monitoring</h2>
+                        <p>Real-time system component status and bin fill levels</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>Live Monitoring</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- Machine Status Overview -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Machine Status Overview</h2>
+                        <button class="section-link" onclick="refreshData()">
+                            Refresh
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="machine-status-grid" id="machine-status-grid">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading machine status...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bin Monitoring -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Waste Bin Condition</h2>
+                    </div>
+                    <div class="bin-monitoring-grid" id="bin-monitoring-grid">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading bin data...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script>
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        function getStatusClass(secondsSinceUpdate) {
+            return secondsSinceUpdate < 300 ? 'online' : 'offline';
+        }
+
+        function getBinStatusClass(fillPercent, status) {
+            if (status === 'Offline') return 'offline';
+            if (fillPercent >= 90 || status === 'Full') return 'full';
+            if (fillPercent >= 70 || status === 'Near Full' || status === 'Almost Full') return 'nearly-full';
+            return 'normal';
+        }
+
+        function getBinStatusText(fillPercent, status) {
+            if (status === 'Offline') return 'Offline';
+            if (fillPercent >= 90 || status === 'Full') return 'Full';
+            if (fillPercent >= 70 || status === 'Near Full' || status === 'Almost Full') return 'Nearly Full';
+            return 'Normal';
+        }
+
+        async function fetchMonitoringData() {
+            try {
+                const response = await fetch('api/maintenance_monitoring.php');
+                const data = await response.json();
+
+                // Update machine status grid
+                const machineGrid = document.getElementById('machine-status-grid');
+                
+                const machineComponents = [
+                    { key: 'esp32', label: 'ESP32 Device', icon: '📡', type: 'IoT / Sensors' },
+                    { key: 'ultrasonic', label: 'Ultrasonic Sensors', icon: '📏', type: 'Fill Level' },
+                    { key: 'webcam', label: 'Webcam / AI Classifier', icon: '📷', type: 'Waste Detection' },
+                    { key: 'conveyor', label: 'Conveyor Motor', icon: '⚙️', type: 'Waste Transport' },
+                    { key: 'sorting', label: 'Sorting Mechanism', icon: '🔄', type: 'Gate & Motor' }
+                ];
+
+                // Map devices to components
+                const deviceMap = {};
+                if (data.devices) {
+                    data.devices.forEach(d => {
+                        const name = (d.device || '').toLowerCase();
+                        if (name.includes('esp') || name.includes('esp32')) deviceMap.esp32 = d;
+                        else if (name.includes('ultra') || name.includes('sensor')) deviceMap.ultrasonic = d;
+                        else if (name.includes('cam') || name.includes('webcam')) deviceMap.webcam = d;
+                        else if (name.includes('motor') || name.includes('conveyor')) deviceMap.conveyor = d;
+                        else if (name.includes('sort') || name.includes('gate')) deviceMap.sorting = d;
+                    });
+                }
+
+                if (Object.keys(deviceMap).length > 0 || (data.devices && data.devices.length > 0)) {
+                    machineGrid.innerHTML = machineComponents.map(comp => {
+                        const device = deviceMap[comp.key];
+                        const isOnline = device && device.seconds_since_update < 300;
+                        const lastSeen = device ? `${Math.floor(device.seconds_since_update)}s ago` : 'No data';
+                        const ip = device ? device.ip : 'N/A';
+                        const info = device ? device.info : 'Status unavailable';
+                        
+                        return `
+                            <div class="machine-status-card ${isOnline ? 'online' : 'offline'}">
+                                <div class="machine-header">
+                                    <span class="machine-icon">${comp.icon}</span>
+                                    <div class="machine-info">
+                                        <h4>${comp.label}</h4>
+                                        <small>${comp.type}</small>
+                                    </div>
+                                    <span class="machine-status ${isOnline ? 'online' : 'offline'}">${isOnline ? 'Operational' : 'Offline'}</span>
+                                </div>
+                                <div class="machine-details">
+                                    <div class="detail-row"><span>IP Address:</span><span>${ip}</span></div>
+                                    <div class="detail-row"><span>Last Communication:</span><span>${lastSeen}</span></div>
+                                    <div class="detail-row"><span>Details:</span><span>${info}</span></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    machineGrid.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📡</div>
+                            <h3 class="empty-state-title">No Device Data</h3>
+                            <p class="empty-state-description">No IoT devices are currently connected.</p>
+                        </div>
+                    `;
+                }
+
+                // Update bin monitoring grid
+                const binGrid = document.getElementById('bin-monitoring-grid');
+                
+                if (data.bins && data.bins.length > 0) {
+                    binGrid.innerHTML = data.bins.map(bin => {
+                        const hasSensorReading = Number(bin.sensor_available) === 1;
+                        const fillPercent = hasSensorReading ? parseFloat(bin.fill_percent) || 0 : 0;
+                        const status = hasSensorReading ? (bin.status || 'Normal') : 'Offline';
+                        const statusClass = getBinStatusClass(fillPercent, status);
+                        const statusText = getBinStatusText(fillPercent, status);
+                        const distance = hasSensorReading && bin.distance_cm !== null ? `${bin.distance_cm}cm` : 'Unavailable';
+                        const lastUpdate = hasSensorReading ? new Date(bin.updated_at).toLocaleString() : 'No sensor readings';
+                        const fillLevel = hasSensorReading ? `${fillPercent.toFixed(1)}%` : 'Unavailable';
+                        
+                        return `
+                            <div class="bin-monitoring-card ${statusClass}">
+                                <div class="bin-header">
+                                    <h4>${bin.waste_type}</h4>
+                                    <span class="bin-status ${statusClass}">${statusText}</span>
+                                </div>
+                                <div class="bin-metrics">
+                                    <div class="metric">
+                                        <label>Fill Level</label>
+                                        <div class="metric-value">${fillLevel}</div>
+                                    </div>
+                                    <div class="metric">
+                                        <label>Distance</label>
+                                        <div class="metric-value">${distance}</div>
+                                    </div>
+                                    <div class="metric">
+                                        <label>Condition</label>
+                                        <div class="metric-value">${hasSensorReading ? status : 'Sensor data unavailable'}</div>
+                                    </div>
+                                    <div class="metric">
+                                        <label>Last Update</label>
+                                        <div class="metric-value">${lastUpdate}</div>
+                                    </div>
+                                </div>
+                                <div class="fill-progress-bar">
+                                    <div class="fill-progress ${statusClass}" style="width: ${fillPercent}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    binGrid.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📊</div>
+                            <h3 class="empty-state-title">No Bin Data Available</h3>
+                            <p class="empty-state-description">No waste bins are currently registered.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching monitoring data:', error);
+            }
+        }
+
+        function refreshData() {
+            fetchMonitoringData();
+        }
+
+        // Initialize
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(fetchMonitoringData, 500);
+            setInterval(fetchMonitoringData, 5000);
+        });
+    </script>
+</body>
+</html>

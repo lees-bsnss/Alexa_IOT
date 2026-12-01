@@ -1,0 +1,2 @@
+loading library from C:\Users\Vera\Documents\Arduino\libraries\smartwaste_ai: invalid library: no header files found
+

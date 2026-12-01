@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#062c27">
+    <title>ECOBIN CSUCC</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/operations.css">
+    <link rel="stylesheet" href="css/shared_sidebar.css">
+</head>
+<body data-page="reports">
+    <main class="shell">
+        <header class="topbar">
+            <a class="brand" href="index.html">ECOBIN <b>CSUCC</b></a>
+            <span class="identity" id="session-user">Checking session…</span>
+        </header>
+        <nav class="nav" aria-label="Main navigation">
+            <a href="admin_dashboard.html" data-admin-link>Admin Dashboard</a>
+            <a href="maintenance_dashboard.html">Maintenance Dashboard</a>
+            <a href="monitoring.html">Bin Monitoring</a>
+            <a href="classification_records.html">Classifications</a>
+            <a href="alerts.html">Alerts</a>
+            <a aria-current="page" href="collection_reports.html">Reports</a>
+            <button id="logout">Logout</button>
+        </nav>
+        <header class="heading">
+            <div>
+                <p class="eyebrow">Reporting & Analytics</p>
+                <h1>Reports & Exports</h1>
+                <p>Generate and download official ECOBIN CSUCC reports for compliance and analysis.</p>
+            </div>
+        </header>
+        <div id="content">
+            <div class="grid">
+                <!-- Fill-Level History Export -->
+                <section class="panel full">
+                    <div class="panel-header">
+                        <h2>Fill-Level History Export</h2>
+                        <div class="panel-controls">
+                            <span class="cam-badge" id="fill-count">0 records</span>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <p>Export sensor fill-level history to Excel/CSV format with date range selection.</p>
+                        <form class="filters" id="fill-history-form">
+                            <div class="field">
+                                <label for="fill-from">From Date</label>
+                                <input type="date" name="from" id="fill-from" required>
+                            </div>
+                            <div class="field">
+                                <label for="fill-to">To Date</label>
+                                <input type="date" name="to" id="fill-to" required>
+                            </div>
+                            <button type="submit" class="btn" id="btn-fill-export">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                Export CSV
+                            </button>
+                            <span class="status-text" id="fill-status"></span>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Weekly Waste Generation PDF -->
+                <section class="panel full">
+                    <div class="panel-header">
+                        <h2>Weekly Waste Generation Report</h2>
+                        <div class="panel-controls">
+                            <span class="cam-badge" id="weekly-count">0 records</span>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <p>Generate PDF report with daily breakdown, fill trends, DSS priorities, and alerts for a selected week.</                        <form class="filters" id="weekly-form">
+                            <div class="field">
+                                <label for="week-select">Select Week</label>
+                                <input type="week" name="week" id="week-select" required>
+                            </div>
+                            <button type="submit" class="btn" id="btn-weekly-pdf">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                </svg>
+                                Generate Weekly PDF
+                            </button>
+                            <span class="status-text" id="weekly-status"></span>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Monthly Waste Generation PDF -->
+                <section class="panel full">
+                    <div class="panel-header">
+                        <h2>Monthly Waste Generation Report</h2>
+                        <div class="panel-controls">
+                            <span class="cam-badge" id="monthly-count">0 records</span>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <p>Generate comprehensive monthly PDF with weekly trends, fill-level summary, DSS priorities, and collection records.</                        <form class="filters" id="monthly-form">
+                            <div class="field">
+                                <label for="month-select">Select Month</label>
+                                <input type="month" name="month" id="month-select" required>
+                            </div>
+                            <button type="submit" class="btn" id="btn-monthly-pdf">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                </svg>
+                                Generate Monthly PDF
+                            </button>
+                            <span class="status-text" id="monthly-status"></span>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Sustainability Report Template -->
+                <section class="panel full">
+                    <div class="panel-header">
+                        <h2>Sustainability Report Template</h2>
+                        <div class="panel-controls">
+                            <span class="cam-badge" id="template-count">Template</span>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <p>Download a blank Excel/CSV template for university sustainability reporting. Includes sections for waste records, observations, maintenance, and sustainability remarks.</                        <form class="filters" id="template-form">
+                            <button type="submit" class="btn" id="btn-template-download">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                Download Template (CSV)
+                            </button>
+                            <span class="status-text" id="template-status"></span>
+                        </form>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+    <script src="js/operations.js" defer></script>
+    <script src="js/shared_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+</body>
+</html>

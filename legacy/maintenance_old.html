@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Dashboard - ECOBIN CSUCC</title>
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <button class="mobile-menu-btn" onclick="toggleSidebar()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+            <div class="mobile-logo">ECOBIN</div>
+            <button class="mobile-notifications">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+                    <path d="M10 21h4"></path>
+                </svg>
+                <span class="notification-badge" id="mobile-notification-badge">0</span>
+            </button>
+        </header>
+
+        <!-- Desktop Sidebar -->
+        <aside class="maintenance-sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <h1>ECOBIN</h1>
+                <span>CSUCC</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="maintenance.html" class="nav-item active">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+                <a href="maintenance_monitoring.html" class="nav-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                        <path d="M7 15l3-3 3 2 4-5"></path>
+                    </svg>
+                    <span>Bin Monitoring</span>
+                </a>
+                <a href="maintenance_recommendations.html" class="nav-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                        <path d="M2 17l10 5 10-5"></path>
+                        <path d="M2 12l10 5 10-5"></path>
+                    </svg>
+                    <span>Recommendations</span>
+                </a>
+                <a href="maintenance_detection.html" class="nav-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 4h16v16H4z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <span>AI Detection</span>
+                </a>
+                <a href="maintenance_alerts.html" class="nav-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+                        <path d="M10 21h4"></path>
+                    </svg>
+                    <span>Alerts</span>
+                </a>
+                <a href="maintenance_history.html" class="nav-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 19V5M4 19h17"></path>
+                        <path d="m7 15 4-4 3 2 5-6"></path>
+                    </svg>
+                    <span>History</span>
+                </a>
+                <a href="maintenance_profile.html" class="nav-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span>My Profile</span>
+                </a>
+            </nav>
+            <div class="sidebar-leaf">
+                <svg viewBox="0 0 100 100" fill="none" stroke="white" stroke-width="1">
+                    <path d="M50 10 Q30 30 30 50 Q30 70 50 90 Q70 70 70 50 Q70 30 50 10"></path>
+                    <path d="M50 30 Q40 40 40 50 Q40 60 50 70 Q60 60 60 50 Q60 40 50 30"></path>
+                    <line x1="50" y1="90" x2="50" y2="95"></line>
+                </svg>
+            </div>
+            <div class="sidebar-logout">
+                <button class="nav-item logout-item" id="logoutBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>Maintenance Dashboard</h2>
+                        <p>Bin Monitoring & Maintenance</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>System Online</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- Welcome Header -->
+                <div class="welcome-header">
+                    <h1 class="welcome-greeting" id="welcome-greeting">Good Morning!</h1>
+                    <p class="welcome-subtitle" id="welcome-subtitle">Welcome back, Maintenance Staff</p>
+                    <p class="welcome-date" id="welcome-date">Monday, January 1, 2024</p>
+                </div>
+
+                <!-- Summary Cards -->
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="total-bins">0</h3>
+                            <p>Total Waste Bins</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card warning">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 9v4M12 17h.01"></path>
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="needs-collection">0</h3>
+                            <p>Needs Collection</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="normal-bins">0</h3>
+                            <p>Normal Bins</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card" id="device-status-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                                <path d="M7 15l3-3 3 2 4-5"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="device-connection">0/3</h3>
+                            <p>IoT Devices Connected</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current Waste Bin Status -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Current Waste Bin Status</h2>
+                        <a href="maintenance_monitoring.html" class="section-link">
+                            View All Bins
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </a>
+                    </div>
+                    <div class="bin-monitoring-grid" id="bin-monitoring-grid">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading bin data...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DSS Priority Collection Recommendation -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Priority Collection Recommendation</h2>
+                        <a href="maintenance_recommendations.html" class="section-link">
+                            View All Recommendations
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </a>
+                    </div>
+                    <div class="dss-priority-card" id="dss-priority-card">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Calculating priorities...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Latest AI Waste Detection -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Latest AI Waste Detection</h2>
+                        <a href="maintenance_detection.html" class="section-link">
+                            View Detection History
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </a>
+                    </div>
+                    <div class="detection-card" id="detection-card">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading detection data...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Alerts -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Recent Alerts</h2>
+                        <a href="maintenance_alerts.html" class="section-link">
+                            View All Alerts
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </a>
+                    </div>
+                    <div class="alert-list" id="alert-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading alerts...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Collection Activities -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Recent Collection Activities</h2>
+                        <a href="maintenance_history.html" class="section-link">
+                            View Collection History
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </a>
+                    </div>
+                    <div class="collection-list" id="collection-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading collection activities...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav">
+            <a href="maintenance.html" class="bottom-nav-item active">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+                <span>Home</span>
+            </a>
+            <a href="maintenance_monitoring.html" class="bottom-nav-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                    <path d="M7 15l3-3 3 2 4-5"></path>
+                </svg>
+                <span>Bins</span>
+            </a>
+            <a href="maintenance_recommendations.html" class="bottom-nav-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                    <path d="M2 17l10 5 10-5"></path>
+                    <path d="M2 12l10 5 10-5"></path>
+                </svg>
+                <span>Priority</span>
+            </a>
+            <a href="maintenance_alerts.html" class="bottom-nav-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+                    <path d="M10 21h4"></path>
+                </svg>
+                <span>Alerts</span>
+            </a>
+            <a href="maintenance_profile.html" class="bottom-nav-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span>Profile</span>
+            </a>
+        </nav>
+    </div>
+
+    <script>
+        // Sidebar toggle for mobile
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('active');
+        }
+
+        // Check authentication and role
+        async function checkAuth() {
+            try {
+                const response = await fetch('api/check_auth.php');
+                const data = await response.json();
+
+                if (!data.logged_in) {
+                    window.location.href = 'login.html';
+                    return false;
+                }
+
+                if (data.user.role !== 'maintenance') {
+                    window.location.href = 'index.html';
+                    return false;
+                }
+
+                // Update user display
+                document.getElementById('user-avatar').textContent = data.user.username.charAt(0).toUpperCase();
+                document.getElementById('user-name').textContent = data.user.username;
+                
+                // Update welcome header
+                updateWelcomeHeader(data.user.username);
+
+                return true;
+            } catch (error) {
+                console.error('Auth check failed:', error);
+                window.location.href = 'login.html';
+                return false;
+            }
+        }
+
+        // Update welcome header
+        function updateWelcomeHeader(username) {
+            const now = new Date();
+            const hour = now.getHours();
+            let greeting = 'Good Morning';
+            if (hour >= 12 && hour < 18) greeting = 'Good Afternoon';
+            else if (hour >= 18) greeting = 'Good Evening';
+
+            document.getElementById('welcome-greeting').textContent = `${greeting}!`;
+            document.getElementById('welcome-subtitle').textContent = `Welcome back, ${username}`;
+            document.getElementById('welcome-date').textContent = now.toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        // Update datetime
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        // Fetch summary data
+        async function fetchSummaryData() {
+            try {
+                const response = await fetch('api/maintenance_dashboard.php');
+                const data = await response.json();
+
+                // Update summary cards
+                document.getElementById('total-bins').textContent = data.stats.total_bins || 0;
+                document.getElementById('needs-collection').textContent = data.stats.needs_collection || 0;
+                document.getElementById('normal-bins').textContent = data.stats.normal_bins || 0;
+                document.getElementById('device-connection').textContent = `${data.stats.connected_devices || 0}/${data.stats.total_devices || 0}`;
+                
+                // Update mobile notification badge
+                document.getElementById('mobile-notification-badge').textContent = data.stats.active_alerts || 0;
+
+            } catch (error) {
+                console.error('Error fetching summary data:', error);
+            }
+        }
+
+        // Fetch bin monitoring data
+        async function fetchBinMonitoringData() {
+            try {
+                const response = await fetch('api/maintenance_monitoring.php');
+                const data = await response.json();
+
+                const grid = document.getElementById('bin-monitoring-grid');
+                
+                if (data.bins && data.bins.length > 0) {
+                    grid.innerHTML = data.bins.map(bin => {
+                        const hasSensorReading = Number(bin.sensor_available) === 1;
+                        const statusClass = hasSensorReading ? getBinStatusClass(bin.fill_percent, bin.status) : 'offline';
+                        const statusText = hasSensorReading ? getBinStatusText(bin.fill_percent, bin.status) : 'Unavailable';
+                        const distance = hasSensorReading && bin.distance_cm !== null ? `${bin.distance_cm}cm` : 'Unavailable';
+                        const lastUpdate = hasSensorReading ? new Date(bin.updated_at).toLocaleString() : 'No sensor readings';
+                        const fillLevel = hasSensorReading ? `${bin.fill_percent}%` : 'Unavailable';
+                        const progressWidth = hasSensorReading ? Number(bin.fill_percent) : 0;
+                        
+                        return `
+                            <div class="bin-monitoring-card ${statusClass}">
+                                <div class="bin-header">
+                                    <h4>${bin.waste_type}</h4>
+                                    <span class="bin-status ${statusClass}">${statusText}</span>
+                                </div>
+                                <div class="bin-metrics">
+                                    <div class="metric">
+                                        <label>Fill Level</label>
+                                        <div class="metric-value">${fillLevel}</div>
+                                    </div>
+                                    <div class="metric">
+                                        <label>Distance</label>
+                                        <div class="metric-value">${distance}</div>
+                                    </div>
+                                    <div class="metric">
+                                        <label>Condition</label>
+                                        <div class="metric-value">${hasSensorReading ? bin.status : 'Sensor data unavailable'}</div>
+                                    </div>
+                                    <div class="metric">
+                                        <label>Last Update</label>
+                                        <div class="metric-value">${lastUpdate}</div>
+                                    </div>
+                                </div>
+                                <div class="fill-progress-bar">
+                                    <div class="fill-progress ${statusClass}" style="width: ${progressWidth}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    grid.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📊</div>
+                            <h3 class="empty-state-title">No Bin Data Available</h3>
+                            <p class="empty-state-description">No waste bins are currently registered.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching bin monitoring data:', error);
+            }
+        }
+
+        // Fetch DSS priority data
+        async function fetchDssData() {
+            try {
+                const response = await fetch('api/maintenance_dss.php');
+                const data = await response.json();
+
+                const card = document.getElementById('dss-priority-card');
+                
+                if (data.dss && data.dss.length > 0) {
+                    const topPriority = data.dss[0];
+                    card.innerHTML = `
+                        <div class="priority-header">
+                            <h3 class="priority-title">${topPriority.waste_type} Bin</h3>
+                            <div class="priority-score">${topPriority.priority_score}%</div>
+                        </div>
+                        <div class="priority-details">
+                            <div class="priority-item">
+                                <span class="priority-label">Current Fill Level</span>
+                                <span class="priority-value">${topPriority.current_fill_level}%</span>
+                            </div>
+                            <div class="priority-item">
+                                <span class="priority-label">Historical Trend Score</span>
+                                <span class="priority-value">${topPriority.historical_trend_score}%</span>
+                            </div>
+                            <div class="priority-item">
+                                <span class="priority-label">Collection Priority</span>
+                                <span class="priority-value">${topPriority.collection_recommendation}</span>
+                            </div>
+                            <div class="priority-item">
+                                <span class="priority-label">Rank</span>
+                                <span class="priority-value">#${topPriority.rank}</span>
+                            </div>
+                        </div>
+                        <div class="priority-recommendation">
+                            <p class="priority-recommendation-text">
+                                <strong>Recommendation:</strong> ${getRecommendationText(topPriority.collection_recommendation)}
+                            </p>
+                            <p class="priority-recommendation-text" style="margin-top: 10px;">
+                                <strong>Reason:</strong> ${getPriorityReason(topPriority)}
+                            </p>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📈</div>
+                            <h3 class="empty-state-title">No DSS Data Available</h3>
+                            <p class="empty-state-description">Insufficient data to calculate priorities.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching DSS data:', error);
+            }
+        }
+
+        // Fetch latest detection
+        async function fetchLatestDetection() {
+            try {
+                const response = await fetch('api/latest_detection.php');
+                const data = await response.json();
+
+                const card = document.getElementById('detection-card');
+                
+                if (data.ok) {
+                    card.innerHTML = `
+                        <div class="detection-header">
+                            <h3 class="detection-type">${data.waste_type}</h3>
+                            <div class="detection-confidence">${data.confidence}%</div>
+                        </div>
+                        <div class="detection-details">
+                            <div class="detection-item">
+                                <span class="detection-label">Confidence</span>
+                                <span class="detection-value">${data.confidence}%</span>
+                            </div>
+                            <div class="detection-item">
+                                <span class="detection-label">Action</span>
+                                <span class="detection-value">${data.action_taken}</span>
+                            </div>
+                            <div class="detection-item">
+                                <span class="detection-label">Date & Time</span>
+                                <span class="detection-value">${new Date(data.created_at).toLocaleString()}</span>
+                            </div>
+                            <div class="detection-item">
+                                <span class="detection-label">Status</span>
+                                <span class="detection-value">${getDetectionStatus(data.action_taken)}</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🔍</div>
+                            <h3 class="empty-state-title">No AI Detection Records</h3>
+                            <p class="empty-state-description">No AI waste detection records available.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching detection data:', error);
+            }
+        }
+
+        // Fetch alerts
+        async function fetchAlerts() {
+            try {
+                const response = await fetch('api/maintenance_alerts.php');
+                const data = await response.json();
+
+                const list = document.getElementById('alert-list');
+                
+                if (data.alerts && data.alerts.length > 0) {
+                    list.innerHTML = data.alerts.slice(0, 5).map(alert => `
+                        <div class="alert-item ${alert.priority}">
+                            <div class="alert-content">
+                                <h4 class="alert-title">${alert.alert_type}</h4>
+                                <p class="alert-description">${alert.description}</p>
+                                <p class="alert-time">${new Date(alert.created_at).toLocaleString()}</p>
+                            </div>
+                            <span class="alert-badge ${alert.priority}">${alert.priority}</span>
+                        </div>
+                    `).join('');
+                } else {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🔔</div>
+                            <h3 class="empty-state-title">No Alerts</h3>
+                            <p class="empty-state-description">No active alerts at this time.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching alerts:', error);
+            }
+        }
+
+        // Fetch collection activities
+        async function fetchCollectionActivities() {
+            try {
+                const response = await fetch('api/maintenance_history.php');
+                const data = await response.json();
+
+                const list = document.getElementById('collection-list');
+                
+                if (data.history && data.history.length > 0) {
+                    list.innerHTML = data.history.slice(0, 5).map(item => `
+                        <div class="collection-item">
+                            <div class="collection-info">
+                                <h4 class="collection-bin">${item.waste_type} Collection</h4>
+                                <p class="collection-details">${item.bin_name}${item.collected_by ? ` · Collected by ${item.collected_by}` : ''}</p>
+                                <p class="collection-time">${new Date(item.collected_at).toLocaleString()}</p>
+                            </div>
+                            <span class="collection-status completed">${item.collection_status}</span>
+                        </div>
+                    `).join('');
+                } else {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📦</div>
+                            <h3 class="empty-state-title">No Collection Activities</h3>
+                            <p class="empty-state-description">No collection activities recorded yet.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching collection activities:', error);
+            }
+        }
+
+        // Helper functions
+        function getBinStatusClass(fillPercent, status) {
+            if (status === 'Offline') return 'offline';
+            if (fillPercent >= 90 || status === 'Full') return 'full';
+            if (fillPercent >= 70 || status === 'Near Full' || status === 'Almost Full') return 'nearly-full';
+            return 'normal';
+        }
+
+        function getBinStatusText(fillPercent, status) {
+            if (status === 'Offline') return 'Offline';
+            if (fillPercent >= 90 || status === 'Full') return 'Full';
+            if (fillPercent >= 70 || status === 'Near Full' || status === 'Almost Full') return 'Nearly Full';
+            return 'Normal';
+        }
+
+        function getRecommendationText(recommendation) {
+            const texts = {
+                'Collect Immediately': 'This bin requires immediate collection to prevent overflow.',
+                'High Priority': 'This bin should be collected soon to maintain optimal operations.',
+                'Moderate Priority': 'This bin can be scheduled for collection within the next few days.',
+                'Low Priority': 'This bin has sufficient capacity and does not require urgent collection.'
+            };
+            return texts[recommendation] || 'Collection recommendation based on DSS analysis.';
+        }
+
+        function getPriorityReason(dss) {
+            if (dss.current_fill_level >= 80) {
+                return `High fill level (${dss.current_fill_level}%) combined with ${dss.historical_trend_score}% historical trend.`;
+            } else if (dss.historical_trend_score >= 80) {
+                return `Rapid waste accumulation trend (${dss.historical_trend_score}%) despite current fill level of ${dss.current_fill_level}%.`;
+            } else {
+                return `Moderate fill level (${dss.current_fill_level}%) with ${dss.historical_trend_score}% historical trend.`;
+            }
+        }
+
+        function getDetectionStatus(actionTaken) {
+            const statuses = {
+                'QUEUED_FOR_SORTING': 'Sorted Successfully',
+                'REJECTED_LOW_CONFIDENCE': 'Needs Manual Review',
+                'UNIDENTIFIED_OBJECT': 'Unidentified Object',
+                'MANUALLY_APPROVED_FOR_SORTING': 'Manually Approved',
+                'MANUAL_REJECTION': 'Manually Rejected'
+            };
+            return statuses[actionTaken] || 'Pending';
+        }
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', async function() {
+            try {
+                await fetch('api/logout.php', { method: 'POST', credentials: 'same-origin' });
+            } finally {
+                window.location.href = 'login.html';
+            }
+        });
+
+        // Initialize
+        checkAuth().then(isAuthenticated => {
+            if (isAuthenticated) {
+                updateDateTime();
+                setInterval(updateDateTime, 1000);
+
+                // Initial data fetch
+                fetchSummaryData();
+                fetchBinMonitoringData();
+                fetchDssData();
+                fetchLatestDetection();
+                fetchAlerts();
+                fetchCollectionActivities();
+
+                // Poll for updates every 5 seconds
+                setInterval(() => {
+                    fetchSummaryData();
+                    fetchBinMonitoringData();
+                    fetchDssData();
+                    fetchLatestDetection();
+                    fetchAlerts();
+                    fetchCollectionActivities();
+                }, 5000);
+            }
+        });
+    </script>
+</body>
+</html>

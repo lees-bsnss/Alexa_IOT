@@ -1,0 +1,96 @@
+/* Shared dashboard shell. Kept deliberately scoped so legacy page styles remain intact. */
+.shared-sidebar-page > .shared-sidebar,
+.shared-sidebar-page .shared-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 2000;
+  width: 250px;
+  height: 100vh;
+  background: linear-gradient(180deg, #003F35 0%, #004D40 100%);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 4px 0 20px rgba(0, 63, 53, 0.15);
+  overflow: hidden;
+  pointer-events: auto;
+}
+.shared-sidebar .sidebar-logo { padding: 30px 20px; text-align: center; flex: 0 0 auto; border-bottom: 1px solid rgba(112, 232, 181, 0.1); }
+.shared-sidebar .sidebar-logo h1 { margin: 0; color: #70E8B5; font: 700 24px/1.2 inherit; letter-spacing: 2px; }
+.shared-sidebar .sidebar-logo span { display: block; font-size: 11px; color: rgba(112, 232, 181, 0.7); margin-top: 4px; letter-spacing: 1px; }
+.shared-sidebar .sidebar-nav {
+  flex: 1; padding: 10px 0; overflow-y: auto;
+  scrollbar-width: none; -ms-overflow-style: none;
+  max-height: none;
+  pointer-events: auto;
+}
+.shared-sidebar .sidebar-nav::-webkit-scrollbar { display: none; }
+.shared-sidebar .nav-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 25px;
+  color: rgba(255,255,255,.8); text-decoration: none; transition: background .2s,color .2s;
+  cursor: pointer; font: inherit; border: none; background: transparent; text-align: left;
+  border-left: 3px solid transparent;
+  pointer-events: auto;
+}
+.shared-sidebar .nav-item:hover { background: rgba(112, 232, 181, 0.1); color: #70E8B5; border-left-color: #70E8B5; }
+.shared-sidebar .nav-item.active { background: linear-gradient(90deg, rgba(21, 155, 115, 0.3) 0%, transparent 100%); color: #70E8B5; border-left-color: #159B73; }
+.shared-sidebar .nav-item .nav-icon { width: 18px; height: 18px; flex: 0 0 18px; }
+.shared-sidebar .nav-item .nav-icon svg { display: block; width: 18px; height: 18px; }
+.shared-sidebar .sidebar-leaf { padding: 15px 20px; opacity: .2; flex: 0 0 auto; }
+.shared-sidebar .sidebar-logout { flex: 0 0 auto; padding: 12px 0 18px; border-top: 1px solid rgba(112, 232, 181, 0.1); }
+.shared-sidebar .sidebar-logout .nav-item { border: 0; background: transparent; text-align: left; font: inherit; }
+.shared-sidebar-page > .shell { margin-left: 250px; width: auto; }
+.shared-sidebar-page > .card { margin-left: 250px !important; margin-right: 24px !important; }
+.shared-sidebar-page > .nav,
+.shared-sidebar-page .shell > .nav { display: none !important; }
+.shared-sidebar-page > .main-content { margin-left: 250px; }
+.shared-sidebar-page > .main-content .shared-sidebar { margin-left: -250px; }
+/* Match index.html's light canvas and white content surfaces across legacy pages. */
+.shared-sidebar-page { background: #EFFBFA !important; color: #073D3B !important; }
+.shared-sidebar-page .shell { background: transparent !important; color: #073D3B !important; }
+.shared-sidebar-page .topbar { background: #fff; border-bottom: 2px solid #70E8B5; position: relative; z-index: 100; }
+.shared-sidebar-page .brand { color: #003F35; }
+.shared-sidebar-page .identity { background: #DDF8EE; color: #527C78; padding: 8px 16px; border-radius: 20px; }
+.shared-sidebar-page .muted, .shared-sidebar-page .loading,
+.shared-sidebar-page .heading p, .shared-sidebar-page .field label { color: #527C78 !important; }
+.shared-sidebar-page .heading h1, .shared-sidebar-page .heading h2, .shared-sidebar-page .panel h2 { color: #003F35 !important; }
+.shared-sidebar-page .panel { background: #fff !important; color: #073D3B !important; border: 1px solid #DDF8EE !important; box-shadow: 0 4px 16px rgba(0, 63, 53, 0.08) !important; }
+.shared-sidebar-page table { color: #073D3B; }
+.shared-sidebar-page th { background: #003F35; color: #fff; }
+.shared-sidebar-page td { border-color: #DDF8EE; }
+.shared-sidebar-page .field input, .shared-sidebar-page .field select { background: #fff; color: #073D3B; border-color: #DDF8EE; }
+.shared-sidebar-page .btn { background: #159B73; color: #fff; border-color: #07875F; }
+.shared-sidebar-page .btn:hover { background: #07875F; }
+.shared-sidebar-page .nav a, .shared-sidebar-page .nav button { color: #527C78; }
+.shared-sidebar-page .nav a:hover, .shared-sidebar-page .nav a[aria-current=page], .shared-sidebar-page .nav button:hover { background: #DDF8EE; color: #159B73; }
+@media (max-width: 760px) {
+  .shared-sidebar-page > .shared-sidebar,
+  .shared-sidebar-page .shared-sidebar { width: 190px; }
+  .shared-sidebar .sidebar-logo { padding: 22px 12px; }
+  .shared-sidebar .sidebar-logo h1 { font-size: 21px; letter-spacing: 1px; }
+  .shared-sidebar .sidebar-logo span { display: none; }
+  .shared-sidebar .nav-item { padding: 13px 14px; gap: 8px; font-size: 13px; }
+  .shared-sidebar-page > .shell,
+  .shared-sidebar-page > .main-content { margin-left: 190px; }
+  .shared-sidebar-page > .card { margin-left: 190px !important; margin-right: 12px !important; }
+}
+@media (max-width: 768px) {
+  .shared-sidebar-page > .shared-sidebar,
+  .shared-sidebar-page .shared-sidebar { width: 100%; height: 58px; min-height: 58px; flex-direction: row; }
+  .shared-sidebar .sidebar-logo { flex: 0 0 72px; padding: 18px 5px; border-bottom: none; border-right: 1px solid rgba(112, 232, 181, 0.1); }
+  .shared-sidebar .sidebar-logo h1 { font-size: 11px; letter-spacing: 0; }
+  .shared-sidebar .sidebar-logo span { display: none; }
+  .shared-sidebar .sidebar-nav { display: flex; align-items: stretch; gap: 2px; padding: 0; overflow-x: auto; overflow-y: hidden; }
+  .shared-sidebar .nav-item { flex: 0 0 auto; justify-content: flex-start; width: auto; padding: 0 11px; gap: 6px; font-size: 12px; white-space: nowrap; border-left: none; }
+  .shared-sidebar .nav-item .nav-icon { width: 16px; height: 16px; margin: 0; flex-basis: 16px; }
+  .shared-sidebar .nav-item .nav-icon svg { width: 16px; height: 16px; }
+  .shared-sidebar .sidebar-leaf { display: none; }
+  .shared-sidebar .sidebar-logout { display: none; }
+  .shared-sidebar .sidebar-nav { min-width: 0; }
+  .shared-sidebar-page > .shell,
+  .shared-sidebar-page > .main-content { margin-left: 0; padding-top: 58px; }
+  .shared-sidebar-page > .card { margin-left: 0 !important; margin-right: 8px !important; padding-top: 58px; }
+  .shared-sidebar-page > .shell { padding-inline: 10px; padding-top: 68px; }
+  .shared-sidebar-page .filters { align-items: stretch; }
+  .shared-sidebar-page .filters .field, .shared-sidebar-page .filters .btn { min-width: 100%; }
+  .shared-sidebar-page .filters input, .shared-sidebar-page .filters select, .shared-sidebar-page .filters button { width: 100%; }
+}

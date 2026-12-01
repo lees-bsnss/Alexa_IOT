@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Detection Records - Maintenance</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/maintenance.css">
+</head>
+<body>
+    <div class="maintenance-container">
+        <!-- Mobile Header -->
+        <header class="mobile-header">
+            <div class="mobile-logo">ECOBIN</div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="maintenance-content">
+            <!-- Desktop Header -->
+            <header class="maintenance-header">
+                <div class="header-left">
+                    <div class="header-logo">
+                        <svg viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                        </svg>
+                    </div>
+                    <div class="header-title">
+                        <h2>AI Detection Records</h2>
+                        <p>View AI waste classification history and results</p>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="status-indicators">
+                        <div class="status-item">
+                            <span class="status-dot green"></span>
+                            <span>AI Active</span>
+                        </div>
+                    </div>
+                    <div class="header-datetime" id="datetime"></div>
+                    <div class="header-user">
+                        <div class="user-avatar" id="user-avatar">M</div>
+                        <span class="user-name" id="user-name">Maintenance</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content">
+                <!-- Detection Stats -->
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="total-detections">0</h3>
+                            <p>Total Detections (24h)</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="successful-detections">0</h3>
+                            <p>Successful</p>
+                        </div>
+                    </div>
+                    
+                    <div class="summary-card warning">
+                        <div class="summary-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 9v4M12 17h.01"></path>
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="summary-info">
+                            <h3 id="unidentified-detections">0</h3>
+                            <p>Unidentified</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Latest Detection Summary -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Latest AI Detection</h2>
+                    </div>
+                    <div class="detection-summary" id="latest-detection">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading latest detection...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detection History -->
+                <div class="dashboard-section">
+                    <div class="section-header">
+                        <h2 class="section-title">Recent Detections</h2>
+                        <button class="section-link" onclick="refreshData()">
+                            Refresh
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="detection-list" id="detection-list">
+                        <div class="loading-state">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading detections...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="mobile-bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <script src="js/maintenance_sidebar.js" defer></script>
+    <script src="js/notifications.js" defer></script>
+    <script>
+        function updateDateTime() {
+            const now = new Date();
+            const options = {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('datetime').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        function getBinEmoji(wasteType) {
+            if (!wasteType) return '🗑️';
+            if (wasteType.includes('Paper')) return '📄';
+            if (wasteType.includes('Plastic')) return '🥤';
+            if (wasteType.includes('Biodegradable')) return '🌱';
+            return '🗑️';
+        }
+
+        function getActionClass(action) {
+            if (action === 'QUEUED_FOR_SORTING') return 'success';
+            if (action === 'UNIDENTIFIED_OBJECT') return 'warning';
+            return 'info';
+        }
+
+        async function fetchDetectionData() {
+            try {
+                const response = await fetch('api/maintenance_detection.php');
+                const data = await response.json();
+
+                // Update stats
+                document.getElementById('total-detections').textContent = data.stats.total || 0;
+                document.getElementById('successful-detections').textContent = data.stats.successful || 0;
+                document.getElementById('unidentified-detections').textContent = data.stats.unidentified || 0;
+
+                // Update latest detection summary
+                const latestDiv = document.getElementById('latest-detection');
+                if (data.detections && data.detections.length > 0) {
+                    const latest = data.detections[0];
+                    latestDiv.innerHTML = `
+                        <div class="detection-summary-card ${getActionClass(latest.action_taken)}">
+                            <div class="detection-summary-header">
+                                <div class="detection-type">
+                                    <span class="detection-icon">${getBinEmoji(latest.waste_type)}</span>
+                                    <div>
+                                        <h4>${latest.waste_type}</h4>
+                                        <p>Confidence: <strong>${latest.confidence}%</strong></p>
+                                    </div>
+                                </div>
+                                <span class="status-badge ${getActionClass(latest.action_taken)}">${latest.action_taken}</span>
+                            </div>
+                            <div class="detection-summary-details">
+                                <div class="detail-item"><span class="detail-label">Detected At</span><span class="detail-value">${new Date(latest.created_at).toLocaleString()}</span></div>
+                                <div class="detail-item"><span class="detail-label">Action Taken</span><span class="detail-value">${latest.action_taken}</span></div>
+                                ${latest.gate_angle ? `<div class="detail-item"><span class="detail-label">Gate Angle</span><span class="detail-value">${latest.gate_angle}°</span></div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    latestDiv.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🔍</div>
+                            <h3 class="empty-state-title">No AI Detections Yet</h3>
+                            <p class="empty-state-description">Waiting for the webcam-based classifier to produce a result.</p>
+                        </div>
+                    `;
+                }
+
+                // Update detection list
+                const detectionList = document.getElementById('detection-list');
+                
+                if (data.detections && data.detections.length > 0) {
+                    detectionList.innerHTML = data.detections.map(det => `
+                        <div class="detection-item ${det.action_taken === 'UNIDENTIFIED_OBJECT' ? 'unidentified' : ''}">
+                            <div class="detection-info">
+                                <h4>${getBinEmoji(det.waste_type)} ${det.waste_type}</h4>
+                                <p>Confidence: ${det.confidence}%</p>
+                                <small>${new Date(det.created_at).toLocaleString()}</small>
+                            </div>
+                            <div class="detection-status">
+                                <span class="status-badge ${getActionClass(det.action_taken)}">
+                                    ${det.action_taken}
+                                </span>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    detectionList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🔍</div>
+                            <h3 class="empty-state-title">No AI Detection Records</h3>
+                            <p class="empty-state-description">No AI waste detection records available.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error fetching detection data:', error);
+            }
+        }
+
+        function refreshData() {
+            fetchDetectionData();
+        }
+
+        // Initialize
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(fetchDetectionData, 500);
+            setInterval(fetchDetectionData, 5000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="theme-color" content="#062c27">
+        <title>ECOBIN CSUCC</title>
+
+    <!-- Custom Browser Tab Logo -->
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+        <link rel="stylesheet" href="css/operations.css">
+        <link rel="stylesheet" href="css/shared_sidebar.css">
+    </head>
+    <body data-page="alerts">
+        <main class="shell">
+            <header class="topbar">
+                <a class="brand" href="maintenance_dashboard.html">SMART <b>WASTE</b> / ALERTS</a>
+                <span class="identity" id="session-user">Checking session…</span>
+            </header>
+            <nav class="nav" aria-label="Main navigation">
+                <a href="admin_dashboard.html" data-admin-link>Admin Dashboard</a>
+                <a href="maintenance_dashboard.html">Maintenance Dashboard</a>
+                <a href="monitoring.html">Bin Monitoring</a>
+                <a href="classification_records.html">Classifications</a>
+                <a aria-current="page" href="alerts.html">Alerts</a>
+                <a href="collection_reports.html">Reports</a>
+                <button id="logout">Logout</button>
+            </nav>
+            <header class="heading">
+                <div>
+                    <p class="eyebrow">Operations monitoring</p>
+                    <h1>Alerts</h1>
+                    <p>Monitor waste classification alerts, bin warnings, and maintenance notifications.</p>
+                </div>
+                <span class="heading-count" id="active-count" hidden>0 active</span>
+            </header>
+            <div id="content">
+                <p class="loading">Loading alerts…</p>
+            </div>
+        </main>
+        <script src="js/operations.js" defer></script>
+        <script src="js/shared_sidebar.js" defer></script>
+        <script src="js/notifications.js" defer></script>
+    </body>
+</html>

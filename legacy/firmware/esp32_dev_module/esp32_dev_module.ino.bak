@@ -1,0 +1,711 @@
+/*
+  Waste segregation - MAIN ESP32 controller
+
+  Belt order (direction of travel):
+      [start] -> [camera] -> [plastic servo] -> [paper servo] -> [end of belt = bio bin]
+
+  OPERATING SEQUENCE (camera-controlled activation):
+      STANDBY: conveyor OFF, both servos REST. The CAM is polled over UART;
+               NOTHING moves until a valid classification comes back.
+      SORT:    ONLY when the CAM returns a supported label (plastic/paper/bio)
+               with confidence >= 80% does the belt run - it carries the item
+               from the camera position to the matching sweeper (plastic/paper)
+               or to the end of the belt (bio). Servos sweep then return REST.
+      LOW CONF / UNCLASSIFIED / TIMEOUT / INVALID: belt stays OFF, servos REST,
+               event reported to backend (deduplicated - same item isn't
+               reported repeatedly while it sits in front of the camera).
+      NO OBJECT: CAM answers RESULT:no_object,0 -> completely silent standby.
+
+  The ESP32-CAM runs esp32_client.ino with   #define USE_TRIGGER 1
+  It answers over UART with a line like  RESULT:plastic,87  (everything else it prints is ignored).
+  The camera is UART-only: no Wi-Fi, no HTTP, no image upload. This board owns
+  Wi-Fi + backend reporting for classification events and bin fill levels.
+
+  After every item the result and the bin levels are sent to the backend with an HTTP POST (JSON).
+  Sorting never waits for the network for long: if Wi-Fi or the server is down, the post is skipped.
+
+  Library: ESP32Servo (Library Manager). WiFi / HTTPClient come with the ESP32 core.
+  Board: "ESP32 Dev Module".
+
+  ---------------- WIRING ----------------
+  Ultrasonic HC-SR04 (5V supply, ECHO needs a 1k/2k voltage divider to the ESP32)
+      Plastic bin : TRIG 13   ECHO 34
+      Paper bin   : TRIG 14   ECHO 35
+      Bio bin     : TRIG 27   ECHO 36 (VP)
+  Servos (own 5V supply, common GND with the ESP32)
+      Plastic sweeper : GPIO 18
+      Paper sweeper   : GPIO 19
+  L298N (belt motor)
+      ENA 25 (remove the ENA jumper), IN1 26, IN2 33, motor supply on 12V pin, common GND
+  ESP32-CAM
+      GPIO 23 -> CAM GPIO 13   (trigger)
+      GPIO 16 (RX2) <- CAM GPIO 1 (U0T)
+      GPIO 17 (TX2) -> CAM GPIO 3 (U0R)
+      GND <-> GND
+*/
+
+#include <Arduino.h>
+#include <ESP32Servo.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+
+// ---------------- pins ----------------
+#define US_PLASTIC_TRIG   13
+#define US_PLASTIC_ECHO   34
+#define US_PAPER_TRIG     14
+#define US_PAPER_ECHO     35
+#define US_BIO_TRIG       27
+#define US_BIO_ECHO       36
+
+#define SERVO_PLASTIC_PIN 18
+#define SERVO_PAPER_PIN   19
+
+#define MOTOR_ENA         25
+#define MOTOR_IN1         26
+#define MOTOR_IN2         33
+
+#define CAM_TRIGGER_PIN   23
+#define CAM_RX_PIN        16         // ESP32 RX2  <- CAM TX
+#define CAM_TX_PIN        17         // ESP32 TX2  -> CAM RX
+
+// ---------------- settings you will calibrate ----------------
+#define BELT_SPEED            230   // 0..255 (255 = full power the ESP32 can ask for)
+#define BELT_FORWARD_IN1      HIGH   // swap HIGH/LOW if the belt runs the wrong way
+#define BELT_FORWARD_IN2      LOW
+
+// Belt run times (ms). Measure these with a real item on your belt.
+#define T_START_TO_CAMERA     2000   // RESERVED: unused in camera-triggered mode (item must already be in the camera's view)
+#define T_CAM_TO_PLASTIC      1500   // camera -> plastic sweeper
+#define T_PLASTIC_TO_PAPER    1500   // plastic sweeper -> paper sweeper
+#define T_PAPER_TO_END        2000   // paper sweeper -> end of belt (drops into bio bin)
+#define CAMERA_SETTLE_MS      700    // let the item and the camera's auto exposure settle
+
+// Servo angles (rest position, then sweep position)
+#define PLASTIC_REST_ANGLE    0
+#define PLASTIC_SWEEP_ANGLE   90
+#define PAPER_REST_ANGLE      0
+#define PAPER_SWEEP_ANGLE     90
+#define SWEEP_STEP_DELAY_MS   12     // smaller = faster sweep
+#define SWEEP_HOLD_MS         300
+
+// Bin sensing: distance from the sensor to the bottom when empty / to the waste when full
+#define BIN_EMPTY_CM          30.0f
+#define BIN_FULL_CM           6.0f
+#define FULL_HYSTERESIS_CM    3.0f
+
+#define CAM_TIMEOUT_MS        20000  // how long to wait for the CAM result
+#define SORT_CONFIDENCE_MIN   80     // >=80% = automatic sorting (same as backend CONFIDENCE_THRESHOLD)
+
+// Must be declared before any function that uses it (Arduino auto-prototypes .ino files).
+enum SortOutcome { OUT_SORT, OUT_LOW_CONFIDENCE, OUT_UNCLASSIFIED, OUT_NO_OBJECT, OUT_BLOCKED_FULL };
+
+// Standby polling (camera decides when an item exists - belt NEVER runs in standby)
+#define ITEM_POLL_MS          6000   // gap between camera polls while idle
+#define EVENT_POLL_MS         8000   // gap after a reported low-conf/unclassified event
+#define SORT_SETTLE_MS       10000   // ignore camera results this long after a sort (item clears the frame)
+#define EVENT_REPEAT_MS     120000   // re-report the SAME event signature at most this often
+#define FILLS_POST_MS        30000   // bin-level-only POST interval during standby
+#define BIN_FULL_WAIT_MS   900000   // max wait for a full bin (15 min) before aborting the sort
+#define BIN_FULL_POST_MS    30000   // fills POST interval while holding an item for a full bin
+
+// Startup
+#define START_DELAY_MS        5000   // wait after power-up before the first camera poll
+
+// Wi-Fi + backend
+#define WIFI_SSID             "South_Borders_69"
+#define WIFI_PASSWORD         "KuyaAike2025"
+// Local server (waste_server/server.js): use the PC's Wi-Fi IP, NOT "localhost" (localhost would mean the ESP32 itself)
+#define SERVER_URL            "http://192.168.0.102/Capstone2026/legacy"   // http:// or https://
+#define DEVICE_ID             "waste-sorter-1"
+#define API_KEY               "esp32_secret_key_2026"     // optional: sent as header "x-api-key" if not empty
+#define WIFI_CONNECT_TIMEOUT_MS 10000
+#define WIFI_RETRY_MS         30000  // minimum time between reconnect attempts while offline
+#define HTTP_TIMEOUT_MS       5000
+
+// ---------------- bins ----------------
+enum { BIN_PLASTIC = 0, BIN_PAPER = 1, BIN_BIO = 2, BIN_COUNT = 3 };
+
+struct Bin {
+  const char* name;
+  uint8_t trig;
+  uint8_t echo;
+  float distCm;      // last valid distance
+  int percent;       // fill level 0..100, -1 = sensor error
+  bool full;
+};
+
+// distCm/percent = -1 hangtod sa first valid sensor reading (walay fake data)
+Bin bins[BIN_COUNT] = {
+  { "plastic", US_PLASTIC_TRIG, US_PLASTIC_ECHO, -1.0f, -1, false },
+  { "paper",   US_PAPER_TRIG,   US_PAPER_ECHO,   -1.0f, -1, false },
+  { "bio",     US_BIO_TRIG,     US_BIO_ECHO,     -1.0f, -1, false },
+};
+
+Servo servoPlastic;
+Servo servoPaper;
+ESP32PWM beltPwm;            // PWM on the L298N ENA pin (channel chosen automatically)
+
+HardwareSerial CamSerial(2);
+
+uint32_t lastWifiAttempt = 0;
+
+// Standby state: event dedup + poll scheduling (walay duplicate reports sa same item)
+String lastEventSig;
+uint32_t lastEventAt = 0;
+uint32_t nextPollAt = 0;
+uint32_t lastFillsPostAt = 0;
+
+// ---------------- ultrasonic ----------------
+float pingOnceCm(uint8_t trig, uint8_t echo) {
+  digitalWrite(trig, LOW);
+  delayMicroseconds(3);
+  digitalWrite(trig, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+  unsigned long us = pulseIn(echo, HIGH, 30000UL);   // 30 ms timeout (~5 m)
+  if (us == 0) return -1.0f;
+  return us * 0.0343f / 2.0f;
+}
+
+// median of 3 readings; returns -1 if no valid reading
+float readDistanceCm(uint8_t trig, uint8_t echo) {
+  float v[3];
+  int n = 0;
+  for (int i = 0; i < 3; i++) {
+    float d = pingOnceCm(trig, echo);
+    if (d > 0) v[n++] = d;
+    delay(30);
+  }
+  if (n == 0) return -1.0f;
+  for (int i = 0; i < n - 1; i++)
+    for (int j = i + 1; j < n; j++)
+      if (v[j] < v[i]) { float t = v[i]; v[i] = v[j]; v[j] = t; }
+  return v[n / 2];
+}
+
+void updateBin(int i) {
+  float d = readDistanceCm(bins[i].trig, bins[i].echo);
+  if (d < 0) {
+    bins[i].percent = -1;      // keep previous full flag
+    return;
+  }
+  bins[i].distCm = d;
+  float pct = (BIN_EMPTY_CM - d) * 100.0f / (BIN_EMPTY_CM - BIN_FULL_CM);
+  bins[i].percent = (int)constrain(pct, 0.0f, 100.0f);
+
+  if (d <= BIN_FULL_CM) bins[i].full = true;
+  else if (d >= BIN_FULL_CM + FULL_HYSTERESIS_CM) bins[i].full = false;
+}
+
+void updateAllBins() {
+  for (int i = 0; i < BIN_COUNT; i++) updateBin(i);
+}
+
+void printBins() {
+  Serial.print("Bins:");
+  for (int i = 0; i < BIN_COUNT; i++) {
+    Serial.printf("  %s ", bins[i].name);
+    if (bins[i].percent < 0) Serial.print("sensor error");
+    else Serial.printf("%d%% (%.1f cm)%s", bins[i].percent, bins[i].distCm, bins[i].full ? " FULL" : "");
+  }
+  Serial.println();
+}
+
+// ---------------- belt motor (L298N) ----------------
+void motorPwm(uint8_t duty) {
+  beltPwm.write(duty);       // 0..255 (8-bit resolution set in setup)
+}
+
+void beltRun() {
+  digitalWrite(MOTOR_IN1, BELT_FORWARD_IN1);
+  digitalWrite(MOTOR_IN2, BELT_FORWARD_IN2);
+  motorPwm(BELT_SPEED);
+}
+
+void beltStop() {
+  motorPwm(0);
+  digitalWrite(MOTOR_IN1, LOW);
+  digitalWrite(MOTOR_IN2, LOW);
+}
+
+void beltRunFor(uint32_t ms) {
+  beltRun();
+  delay(ms);
+  beltStop();
+}
+
+// ---------------- servos ----------------
+void moveServoSmooth(Servo& s, int from, int to) {
+  int step = (to >= from) ? 3 : -3;
+  for (int a = from; (step > 0) ? (a < to) : (a > to); a += step) {
+    s.write(a);
+    delay(SWEEP_STEP_DELAY_MS);
+  }
+  s.write(to);
+}
+
+void sweep(Servo& s, int restAngle, int sweepAngle) {
+  moveServoSmooth(s, restAngle, sweepAngle);
+  delay(SWEEP_HOLD_MS);
+  moveServoSmooth(s, sweepAngle, restAngle);
+  delay(200);
+}
+
+// ---------------- ESP32-CAM ----------------
+// Strict parse sa "RESULT:<label>,<conf>": label = letters/digits/underscore lang
+// (e.g. plastic, bio, no_object), conf = digits 0..100. Extra fields or malformed
+// RESULT lines are rejected (walay partial accepts).
+static bool parseResultLine(const String& line, String& label, int& conf) {
+  if (!line.startsWith("RESULT:")) return false;
+  String body = line.substring(7);
+  int comma = body.indexOf(',');
+  if (comma < 0 || body.indexOf(',', comma + 1) >= 0) return false;
+  String l = body.substring(0, comma);
+  String c = body.substring(comma + 1);
+  l.trim(); c.trim();
+  if (l.length() == 0 || l.length() > 20) return false;
+  for (unsigned i = 0; i < l.length(); i++) {
+    if (!isAlphaNumeric(l[i]) && l[i] != '_') return false;
+  }
+  if (c.length() == 0 || c.length() > 3) return false;
+  for (unsigned i = 0; i < c.length(); i++) {
+    if (!isDigit(c[i])) return false;
+  }
+  int v = c.toInt();
+  if (v < 0 || v > 100) return false;
+  label = l;
+  label.toLowerCase();
+  conf = v;
+  return true;
+}
+
+// Triggers the CAM and waits for "RESULT:<label>,<conf>". Returns the
+// label, "timeout" kung walay mo-answer, o "invalid" kung malformed ang RESULT line.
+String classifyWithCam(int& confidence) {
+  confidence = 0;
+  String label = "timeout";
+
+  while (CamSerial.available()) CamSerial.read();   // drop old data / boot messages
+
+  digitalWrite(CAM_TRIGGER_PIN, HIGH);
+  uint32_t t0 = millis();
+  String line = "";
+  bool got = false;
+
+  while (!got && millis() - t0 < CAM_TIMEOUT_MS) {
+    while (CamSerial.available()) {
+      char c = CamSerial.read();
+      if (c == '\n') {
+        line.trim();
+        if (line.startsWith("RESULT:")) {
+          if (!parseResultLine(line, label, confidence)) {
+            label = "invalid";        // RESULT: prefix pero broken ang sulod
+            confidence = 0;
+          }
+          got = true;
+          break;
+        }
+        line = "";                       // not a RESULT line -> ignore
+      } else if (c != '\r' && line.length() < 100) {
+        line += c;
+      }
+    }
+    delay(1);
+  }
+
+  digitalWrite(CAM_TRIGGER_PIN, LOW);   // CAM re-arms when trigger goes LOW
+  return label;
+}
+
+// Outcome sa item sumala sa classification rules (80% threshold).
+static bool isSupportedLabel(const String& l) {
+  return l == "plastic" || l == "paper" || l == "bio";
+}
+
+// Labels the camera may send besides the 3 waste classes.
+static bool isNoObjectLabel(const String& l) {
+  return l == "no_object" || l == "none" || l == "empty";
+}
+
+SortOutcome classifyOutcome(const String& label, int confidence) {
+  if (isNoObjectLabel(label)) return OUT_NO_OBJECT;          // empty frame - totally silent
+  if (!isSupportedLabel(label)) return OUT_UNCLASSIFIED;    // unknown/timeout/invalid
+  if (confidence < SORT_CONFIDENCE_MIN) return OUT_LOW_CONFIDENCE;
+  return OUT_SORT;
+}
+
+// T_ONLY called for OUT_SORT - walay fallback to bio para sa unrecognized labels.
+int labelToBin(const String& label) {
+  if (label == "plastic") return BIN_PLASTIC;
+  if (label == "paper")   return BIN_PAPER;
+  return BIN_BIO;                        // bio ra gyud ang moabot diri
+}
+
+// ---------------- Wi-Fi + HTTP POST ----------------
+bool connectWifi(uint32_t timeoutMs) {
+  lastWifiAttempt = millis();
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.printf("Connecting to Wi-Fi \"%s\"", WIFI_SSID);
+  uint32_t t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) {
+    delay(250);
+    Serial.print(".");
+  }
+  Serial.println();
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.print("Wi-Fi connected, IP: ");
+    Serial.println(WiFi.localIP());
+    return true;
+  }
+  Serial.println("Wi-Fi not connected (running offline)");
+  return false;
+}
+
+// Makes sure Wi-Fi is up without blocking for long. Retries at most every WIFI_RETRY_MS.
+bool ensureWifi() {
+  if (WiFi.status() == WL_CONNECTED) return true;
+  if (millis() - lastWifiAttempt < WIFI_RETRY_MS) return false;
+  WiFi.disconnect();
+  return connectWifi(WIFI_CONNECT_TIMEOUT_MS);
+}
+
+// waste_type field sa backend kay Title Case, ang bins[].name kay lowercase
+static const char* binWasteType(int i) {
+  if (i == BIN_PLASTIC) return "Plastic";
+  if (i == BIN_PAPER)   return "Paper";
+  return "Biodegradable";
+}
+
+// Isulat LANG ang bins nga naay valid sensor reading - walay fabricated values.
+String buildFillsJson() {
+  String j = "\"fills\":[";
+  bool first = true;
+  for (int i = 0; i < BIN_COUNT; i++) {
+    if (bins[i].percent < 0 || bins[i].distCm < 0) continue;   // sensor error -> skip
+    if (!first) j += ",";
+    first = false;
+    j += "{\"waste_type\":\"" + String(binWasteType(i)) +
+         "\",\"distance_cm\":" + String(bins[i].distCm, 1) + "}";
+  }
+  j += "]";
+  return j;
+}
+
+// Event + fills sa SAME POST ngadto sa update_fill.php (ESP32 endpoint).
+// outcome: "sorted" | "low_confidence" | "unclassified" - ang backend mo-verify balik.
+String buildJson(const String& label, int confidence, SortOutcome outcome, int bin) {
+  String j = "{\"device_id\":\"" + String(DEVICE_ID) +
+             "\",\"uptime_ms\":" + String((unsigned long)millis()) +
+             ",\"event\":{\"label\":\"" + label +
+             "\",\"confidence\":" + String(confidence) +
+             ",\"outcome\":\"";
+  j += (outcome == OUT_SORT) ? "sorted" : (outcome == OUT_LOW_CONFIDENCE ? "low_confidence" : (outcome == OUT_BLOCKED_FULL ? "blocked_full" : "unclassified"));
+  j += "\"";
+  if (isSupportedLabel(label)) {
+    j += ",\"bin\":\"" + String(bins[labelToBin(label)].name) + "\"";   // intended/predicted compartment
+  } else if (bin >= 0) {
+    j += ",\"bin\":\"" + String(bins[bin].name) + "\"";
+  }
+  j += "}," + buildFillsJson() + "}";
+  return j;
+}
+
+// POSTs bin levels lang (walay event) - para sa standby monitoring.
+String buildFillsOnlyJson() {
+  return "{\"device_id\":\"" + String(DEVICE_ID) +
+         "\",\"uptime_ms\":" + String((unsigned long)millis()) +
+         "," + buildFillsJson() + "}";
+}
+
+// Shared HTTP POST sa update_fill.php. Returns true on HTTP 2xx.
+bool postJson(const String& json) {
+  if (!ensureWifi()) {
+    Serial.println("POST skipped (no Wi-Fi)");
+    return false;
+  }
+
+  HTTPClient http;
+  WiFiClientSecure secureClient;
+  WiFiClient plainClient;
+  bool ok = false;
+  String apiUrl = String(SERVER_URL) + "/api/update_fill.php";
+
+  if (String(SERVER_URL).startsWith("https://")) {
+    secureClient.setInsecure();            // no certificate check (simple, but not fully secure)
+    ok = http.begin(secureClient, apiUrl);
+  } else {
+    ok = http.begin(plainClient, apiUrl);
+  }
+  if (!ok) {
+    Serial.println("POST failed: bad URL");
+    return false;
+  }
+
+  http.setTimeout(HTTP_TIMEOUT_MS);
+  http.addHeader("Content-Type", "application/json");
+  if (strlen(API_KEY) > 0) http.addHeader("x-api-key", API_KEY);
+
+  int code = http.POST(json);
+  if (code > 0) {
+    Serial.printf("POST -> HTTP %d\n", code);
+  } else {
+    Serial.printf("POST failed: %s\n", http.errorToString(code).c_str());
+  }
+  http.end();
+  return code >= 200 && code < 300;
+}
+
+// POSTs the cycle result + valid bin levels.
+bool postCycleData(const String& label, int confidence, SortOutcome outcome, int bin) {
+  return postJson(buildJson(label, confidence, outcome, bin));
+}
+
+// POSTs bin levels only (standby).
+bool postFillsOnly() {
+  return postJson(buildFillsOnlyJson());
+}
+
+// ---------------- sorting ----------------
+// Holds ang item SA CAMERA POSITION (belt OFF, servos REST) hangtod ma-available
+// ang target bin. Walay indefinite block: timeout = abort + report. Periodic
+// fills POST para magpabilin ang device liveness ug molusot ang bin_full alert.
+// Returns true kung na-available na ang bin, false kung na-timeout.
+bool waitUntilBinNotFull(int bin) {
+  uint32_t start = millis();
+  uint32_t lastPost = 0;
+
+  beltStop();
+  servoPlastic.write(PLASTIC_REST_ANGLE);
+  servoPaper.write(PAPER_REST_ANGLE);
+
+  while (bins[bin].full) {
+    Serial.printf("!! %s bin is FULL - item holding at camera, belt OFF\n", bins[bin].name);
+    if (millis() - start >= BIN_FULL_WAIT_MS) {
+      Serial.println("!! full-bin wait timed out - sorting aborted, needs maintenance");
+      return false;
+    }
+    delay(2000);
+    updateBin(bin);
+    if (millis() - lastPost >= BIN_FULL_POST_MS) {
+      lastPost = millis();
+      updateAllBins();
+      postFillsOnly();          // liveness + bin_full alert sa backend
+    }
+  }
+  Serial.printf("%s bin OK again\n", bins[bin].name);
+  return true;
+}
+
+// Returns true kung na-sort, false kung gi-abort (full bin timeout).
+// Ang item moabot SA CAMERA lang niining function - ang belts/servo timing
+// maghulat nga moabot siya sa sweeper.
+bool sortItem(int bin) {
+  updateBin(bin);
+
+  if (bins[bin].full && !waitUntilBinNotFull(bin)) {
+    beltStop();
+    servoPlastic.write(PLASTIC_REST_ANGLE);
+    servoPaper.write(PAPER_REST_ANGLE);
+    return false;
+  }
+
+  // Make sure both servos start at rest
+  servoPlastic.write(PLASTIC_REST_ANGLE);
+  servoPaper.write(PAPER_REST_ANGLE);
+  delay(300);
+
+  if (bin == BIN_PLASTIC) {
+
+    Serial.println("Plastic detected: positioning servo first");
+
+    // 1. Position servo BEFORE starting the conveyor
+    moveServoSmooth(
+      servoPlastic,
+      PLASTIC_REST_ANGLE,
+      PLASTIC_SWEEP_ANGLE
+    );
+
+    delay(300);
+
+    // 2. Start conveyor after servo positioning
+    Serial.println("Starting belt for PLASTIC");
+    beltRunFor(T_CAM_TO_PLASTIC);
+
+    // 3. Return servo
+    moveServoSmooth(
+      servoPlastic,
+      PLASTIC_SWEEP_ANGLE,
+      PLASTIC_REST_ANGLE
+    );
+
+  } 
+  else if (bin == BIN_PAPER) {
+
+    Serial.println("Paper detected: positioning servo first");
+
+    // 1. Position servo BEFORE starting the conveyor
+    moveServoSmooth(
+      servoPaper,
+      PAPER_REST_ANGLE,
+      PAPER_SWEEP_ANGLE
+    );
+
+    delay(300);
+
+    // 2. Start conveyor
+    Serial.println("Starting belt for PAPER");
+    beltRunFor(T_CAM_TO_PLASTIC + T_PLASTIC_TO_PAPER);
+
+    // 3. Return servo
+    moveServoSmooth(
+      servoPaper,
+      PAPER_SWEEP_ANGLE,
+      PAPER_REST_ANGLE
+    );
+
+  } 
+  else {
+
+    Serial.println("Bio detected (>=80%): no servo needed, riding to the end");
+
+    // Bio travels directly to the end
+    beltRunFor(
+      T_CAM_TO_PLASTIC +
+      T_PLASTIC_TO_PAPER +
+      T_PAPER_TO_END
+    );
+  }
+
+  beltStop();
+  Serial.println("Sorting completed");
+  return true;
+}
+
+
+
+// Signature para sa event dedup: same item sa camera = same label bucket.
+static String eventSignature(const String& label, int confidence) {
+  return label + ":" + String(confidence / 10);
+}
+
+// T_ONLY called when millis() >= nextPollAt. Belt/servos guaranteed OFF/REST on entry.
+void handleCameraPoll() {
+  uint32_t now = millis();
+  if (now < nextPollAt) return;
+
+  // Let the item + camera auto-exposure settle, unya classify (belt stays OFF)
+  delay(CAMERA_SETTLE_MS);
+
+  int conf = 0;
+  String label = classifyWithCam(conf);
+  SortOutcome outcome = classifyOutcome(label, conf);
+  int bin = (outcome == OUT_SORT) ? labelToBin(label) : -1;
+
+  Serial.printf("CAM result: %s (%d%%) -> outcome=%d", label.c_str(), conf, (int)outcome);
+  if (bin >= 0) Serial.printf(" bin=%s", bins[bin].name);
+  Serial.println();
+
+  switch (outcome) {
+    case OUT_SORT: {
+      // ONLY valid >=80% classification authorizes the belt + servos
+      bool sorted = sortItem(bin);
+      updateAllBins();
+      printBins();
+      if (sorted) {
+        postCycleData(label, conf, outcome, bin);                  // report after sorting - never blocks it
+        nextPollAt = millis() + SORT_SETTLE_MS;            // item clears the camera frame
+        lastEventSig = "";                                 // next item always reports fresh
+        lastEventAt = 0;
+      } else {
+        // Gi-block sa full bin: item magpabilin sa camera, belt OFF.
+        // i-report as blocked_full (deduped) para naay maintenance trail.
+        String sig = "blocked:" + String(bin);
+        if (sig != lastEventSig || now - lastEventAt >= EVENT_REPEAT_MS) {
+          lastEventSig = sig;
+          lastEventAt = now;
+          postCycleData(label, conf, OUT_BLOCKED_FULL, bin);
+        }
+        nextPollAt = now + EVENT_POLL_MS;
+      }
+      break;
+    }
+
+    case OUT_LOW_CONFIDENCE:
+    case OUT_UNCLASSIFIED: {
+      String sig = eventSignature(label, conf);
+      bool repeat = (sig == lastEventSig) && (now - lastEventAt < EVENT_REPEAT_MS);
+      if (!repeat) {
+        lastEventSig = sig;
+        lastEventAt = now;
+        Serial.println(outcome == OUT_LOW_CONFIDENCE
+          ? "LOW CONFIDENCE: no sorting - reported for verification"
+          : "UNCLASSIFIED/INVALID: no sorting - reported for physical inspection");
+        postCycleData(label, conf, outcome, bin);               // belt stays OFF
+      } else {
+        Serial.println("same event still present - not re-reporting");
+      }
+      nextPollAt = now + EVENT_POLL_MS;
+      break;
+    }
+
+    case OUT_NO_OBJECT:
+    default:
+      // Walay object sa frame: totally silent. Bin levels pa rin updated, fills POST lang periodical.
+      updateAllBins();
+      if (now - lastFillsPostAt >= FILLS_POST_MS) {
+        lastFillsPostAt = now;
+        postFillsOnly();
+      }
+      nextPollAt = now + ITEM_POLL_MS;
+      break;
+  }
+}
+
+
+// ---------------- Arduino ----------------
+void setup() {
+  Serial.begin(115200);
+  CamSerial.begin(115200, SERIAL_8N1, CAM_RX_PIN, CAM_TX_PIN);
+
+  pinMode(CAM_TRIGGER_PIN, OUTPUT);
+  digitalWrite(CAM_TRIGGER_PIN, LOW);
+
+  for (int i = 0; i < BIN_COUNT; i++) {
+    pinMode(bins[i].trig, OUTPUT);
+    pinMode(bins[i].echo, INPUT);
+  }
+
+  ESP32PWM::allocateTimer(0);
+  ESP32PWM::allocateTimer(1);
+  ESP32PWM::allocateTimer(2);
+
+  pinMode(MOTOR_IN1, OUTPUT);
+  pinMode(MOTOR_IN2, OUTPUT);
+  beltPwm.attachPin(MOTOR_ENA, 1000, 8);   // GPIO 25, 1 kHz, 8-bit
+  beltStop();
+
+  servoPlastic.setPeriodHertz(50);
+  servoPaper.setPeriodHertz(50);
+  servoPlastic.attach(SERVO_PLASTIC_PIN, 500, 2400);
+  servoPaper.attach(SERVO_PAPER_PIN, 500, 2400);
+  servoPlastic.write(PLASTIC_REST_ANGLE);
+  servoPaper.write(PAPER_REST_ANGLE);
+
+  Serial.println("Waste segregation controller");
+  Serial.println("Waiting for the ESP32-CAM to boot...");
+  delay(3000);
+
+  updateAllBins();
+  printBins();
+  connectWifi(WIFI_CONNECT_TIMEOUT_MS);
+  Serial.println("STANDBY: belt OFF, servos REST - waiting for the camera to detect a waste item.");
+  delay(START_DELAY_MS);
+  nextPollAt = millis();
+}
+
+void loop() {
+  handleCameraPoll();       // blocks sa camera window; belt/servos ONLY move on OUT_SORT
+  delay(50);                // short idle tick - everything else is scheduled sa nextPollAt
+}

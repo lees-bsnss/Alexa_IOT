@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="theme-color" content="#062c27">
+        <title>ECOBIN CSUCC</title>
+
+    <!-- Custom Browser Tab Logo -->
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+        <link rel="stylesheet" href="css/operations.css">
+        <link rel="stylesheet" href="css/shared_sidebar.css">
+    </head>
+    <body data-page="classifications">
+        <main class="shell">
+            <header class="topbar">
+                <a class="brand" href="maintenance_dashboard.html">SMART <b>WASTE</b> / RECORDS</a>
+                <span class="identity" id="session-user">Checking session…</span>
+            </header>
+            <nav class="nav" aria-label="Main navigation">
+                <a href="admin_dashboard.html" data-admin-link>Admin Dashboard</a>
+                <a href="maintenance_dashboard.html">Maintenance Dashboard</a>
+                <a href="monitoring.html">Bin Monitoring</a>
+                <a aria-current="page" href="classification_records.html">Classifications</a>
+                <a href="alerts.html">Alerts</a>
+                <a href="collection_reports.html">Reports</a>
+                <button id="logout">Logout</button>
+            </nav>
+            <header class="heading">
+                <div>
+                    <p class="eyebrow">Detection history</p>
+                    <h1>Classification records</h1>
+                    <p>Filter actual model results and locate items waiting for manual inspection.</p>
+                </div>
+            </header>
+            <section class="panel">
+                <form class="filters" id="filters">
+                    <div class="field">
+                        <label for="from">From</label>
+                        <input type="date" name="from" id="from">
+                    </div>
+                    <div class="field">
+                        <label for="to">To</label>
+                        <input type="date" name="to" id="to">
+                    </div>
+                    <div class="field">
+                        <label for="waste_type">Waste type</label>
+                        <select name="waste_type" id="waste_type">
+                            <option value="">All types</option>
+                            <option>Paper</option>
+                            <option>Plastic</option>
+                            <option>Biodegradable</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="status">Action status</label>
+                        <select name="status" id="status">
+                            <option value="">All records</option>
+                            <option value="manual">Needs manual inspection</option>
+                            <option value="successful">Successful sorting</option>
+                        </select>
+                    </div>
+                    <button class="btn" type="submit">Apply filters</button>
+                </form>
+                <div id="results">
+                    <p class="loading">Loading classification records…</p>
+                </div>
+                <div id="pagination" class="pagination" style="display: none;"></div>
+            </section>
+        </main>
+        <script src="js/operations.js" defer></script>
+        <script src="js/shared_sidebar.js" defer></script>
+        <script src="js/notifications.js" defer></script>
+    </body>
+</html>
