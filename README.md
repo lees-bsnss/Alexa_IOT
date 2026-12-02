@@ -31,7 +31,21 @@ The browser uses only the Supabase publishable key. Supabase Row Level Security 
 
 The login accepts usernames (not email addresses). Internally, the website maps them to `username@smartwaste.local`. Maintenance accounts are created on the Admin **Maintenance accounts** page; their passwords must be at least eight characters.
 
-## Run the website
+## Deploy the website to Vercel
+
+The repository root is a mixed legacy project with PHP files, which Vercel does not run as a normal PHP/MySQL site. The Vercel build uses [`scripts/build-vercel.mjs`](scripts/build-vercel.mjs) to copy only the current Supabase login, Admin, Maintenance, and account pages into `dist/`. PHP endpoints, `.env`, firmware, and old screens are not included in the deployed output. [`vercel.json`](vercel.json) configures this build.
+
+1. In Vercel, open the project's **Settings → Build and Deployment** and set **Root Directory** to the repository root (not `legacy`).
+2. Set **Framework Preset** to **Other**. The build command and output directory are read from `vercel.json`: `node scripts/build-vercel.mjs` and `dist`.
+3. Ensure the connected Git repository's production branch is the branch you push to. Commit and push the Vercel build files; Vercel will rebuild and deploy automatically.
+4. In Supabase **Authentication → URL Configuration**, set the Site URL to the production Vercel URL and add the production/custom domains to the redirect URL allowlist.
+5. Open the deployment URL. The deployed root redirects to the login page. Check Supabase Auth/RLS and the `create-maintenance-user` Edge Function are configured for this project.
+
+The only Supabase value in the browser is the publishable key in `legacy/js/supabase_config.js`. Do not add a service-role/secret key to Vercel's frontend environment variables. The Edge Function remains deployed to Supabase, not Vercel.
+
+Vercel hosts the website only. The Flask/YOLO service and ESP32 API must run on a separate Python-capable host with a public HTTPS address reachable by the ESP32. Do not deploy the continuously running camera/inference process as a Vercel static site or expose Flask's server-side credentials.
+
+## Run locally
 
 Serve the repository through Apache/PHP (for example, in XAMPP) and open the project root. `index.php` redirects to `legacy/login.html`. Do not open the HTML using `file://`; the browser needs an HTTP origin to call Supabase.
 
