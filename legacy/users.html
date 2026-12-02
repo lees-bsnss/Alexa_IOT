@@ -1,45 +1,92 @@
 <!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width,initial-scale=1">
-        <meta name="theme-color" content="#062c27">
-        <title>ECOBIN CSUCC</title>
-
-    <!-- Custom Browser Tab Logo -->
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#063d31">
+    <title>Maintenance accounts · Smart Waste</title>
     <link rel="icon" type="image/png" href="../assets/logo.png">
-        <link rel="stylesheet" href="css/operations.css">
-        <link rel="stylesheet" href="css/shared_sidebar.css">
-    </head>
-    <body data-page="users">
-        <main class="shell">
-            <header class="topbar">
-                <a class="brand" href="maintenance_dashboard.html">SMART <b>WASTE</b> / USERS</a>
-                <span class="identity" id="session-user">Checking session…</span>
-            </header>
-            <nav class="nav" aria-label="Main navigation">
-                <a href="admin_dashboard.html" data-admin-link>Admin Dashboard</a>
-                <a href="maintenance_dashboard.html">Maintenance Dashboard</a>
-                <a href="monitoring.html">Bin Monitoring</a>
-                <a href="classification_records.html">Classifications</a>
-                <a href="alerts.html">Alerts</a>
-                <a href="collection_reports.html">Reports</a>
-                <a aria-current="page" href="users.html">User Management</a>
-                <button id="logout">Logout</button>
-            </nav>
-            <header class="heading">
-                <div>
-                    <p class="eyebrow">Administration</p>
-                    <h1>User management</h1>
-                    <p>Create and manage Maintenance Staff accounts. Administrator accounts are managed separately.</p>
-                </div>
-            </header>
-            <div id="content">
-                <p class="loading">Loading accounts…</p>
+    <link rel="stylesheet" href="css/glass_dashboard.css">
+</head>
+<body>
+    <main class="app-shell">
+        <header class="topbar">
+            <a class="brand" href="admin_dashboard.html">SMART WASTE / ADMIN ACCOUNTS</a>
+            <div class="topbar-right">
+                <span class="user-chip" id="current-user">Checking session…</span>
+                <span class="role-chip">Administrator</span>
+                <nav class="nav-links" aria-label="Administrator navigation">
+                    <a href="admin_dashboard.html">Dashboard</a>
+                    <button id="logout-button" type="button">Sign out</button>
+                </nav>
             </div>
-        </main>
-        <script src="js/operations.js" defer></script>
-        <script src="js/shared_sidebar.js" defer></script>
-        <script src="js/notifications.js" defer></script>
-    </body>
+        </header>
+
+        <section class="hero">
+            <div>
+                <p class="eyebrow">Administration</p>
+                <h1>Maintenance accounts</h1>
+                <p>Create staff access for the Maintenance dashboard. Only an authenticated Admin can add accounts.</p>
+            </div>
+        </section>
+        <p class="status-message" id="account-status" role="status" aria-live="polite">Checking administrator access…</p>
+
+        <section class="account-layout">
+            <article class="glass">
+                <div class="section-heading">
+                    <div>
+                        <h2>Create a Maintenance account</h2>
+                        <p>The username is used to sign in; no email address is needed.</p>
+                    </div>
+                </div>
+                <form id="account-form">
+                    <div class="field">
+                        <label for="full-name">Full name</label>
+                        <input id="full-name" name="full_name" type="text" maxlength="80" autocomplete="name" required>
+                    </div>
+                    <div class="field" style="margin-top:14px">
+                        <label for="username">Username</label>
+                        <input id="username" name="username" type="text" minlength="3" maxlength="32"
+                               pattern="[A-Za-z0-9_.\-]+" autocomplete="off" required>
+                    </div>
+                    <div class="field" style="margin-top:14px">
+                        <label for="password">Temporary password</label>
+                        <input id="password" name="password" type="password" minlength="8" maxlength="128"
+                               autocomplete="new-password" required>
+                    </div>
+                    <div class="form-actions">
+                        <button class="primary-button" id="create-account" type="submit">Create account</button>
+                    </div>
+                </form>
+            </article>
+
+            <article class="glass">
+                <div class="section-heading">
+                    <div>
+                        <h2>Maintenance staff</h2>
+                        <p>Accounts are stored in Supabase Auth and assigned the Maintenance role.</p>
+                    </div>
+                    <button class="btn-secondary" id="refresh-accounts" type="button">Refresh list</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Full name</th>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th>Created</th>
+                            </tr>
+                        </thead>
+                        <tbody id="account-rows"></tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+        <p class="page-footer">The account-creation endpoint verifies the caller’s Supabase session and Admin role server-side.</p>
+    </main>
+    <script src="js/supabase_config.js"></script>
+    <script src="js/supabase_auth.js" defer></script>
+    <script src="js/users.js" defer></script>
+</body>
 </html>

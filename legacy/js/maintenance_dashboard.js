@@ -1,329 +1,328 @@
-/**
- * js/maintenance_dashboard.js
- * Maintenance staff dashboard controller.
- * Loads data from maintenance APIs and renders the operational dashboard.
- */
-(function(){
-'use strict';
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"').replace(/'/g, '"\'');
-const pct = v => `${(Number(v)||0).toFixed(1)}%`;
+(function () {
+  'use strict';
 
-function emptyState(title, desc, icon) { icon = icon || '🗑️'; return `<div class="empty-state"><div class="empty-state-icon">${icon}</div><h3 class="empty-state-title">${esc(title)}</h3><p class="empty-state-description">${esc(desc)}</p></div>`; }
-function greeting() { const h = new Date().getHours(); const el = $('#greeting'); if (el) el.textContent = h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening'); }
-function updateWelcomeDate() { const e = $('#welcome-date'); if (!e) return; const d = new Date(); e.textContent = d.toLocaleDateString('en-US', {weekday:'long', year:'numeric', month:'long', day:'numeric'}); }
+  var sensorNames = ['plastic', 'paper', 'bio'];
+  var freshnessLimitMs = 30 * 60 * 1000;
+  var status = document.getElementById('dashboard-status');
+  var refreshing = false;
 
-function getStatusClass(secondsSinceUpdate) {
-    return secondsSinceUpdate < 300 ? 'online' : 'offline';
-}
-
-function getBinStatusClass(fillPercent, status) {
-    if (status === 'Offline') return 'offline';
-    if (fillPercent >= 90 || status === 'Full') return 'full';
-    if (fillPercent >= 70 || status === 'Near Full' || status === 'Almost Full') return 'nearly-full';
-    return 'normal';
-}
-
-function getBinStatusText(fillPercent, status) {
-    if (status === 'Offline') return 'Offline';
-    if (fillPercent >= 90 || status === 'Full') return 'Full';
-    if (fillPercent >= 70 || status === 'Near Full' || status === 'Almost Full') return 'Nearly Full';
-    return 'Normal';
-}
-
-function getBinEmoji(wasteType) {
-    if (!wasteType) return '🗑️';
-    if (wasteType.includes('Paper')) return '📄';
-    if (wasteType.includes('Plastic')) return '🥤';
-    if (wasteType.includes('Biodegradable')) return '🌱';
-    return '🗑️';
-}
-
-function getActionClass(action) {
-    if (['QUEUED_FOR_SORTING','MANUALLY_CONFIRMED_FOR_SORTING','MANUALLY_RECLASSIFIED_FOR_SORTING','MANUALLY_APPROVED_FOR_SORTING'].includes(action)) return 'success';
-    if (['UNCLASSIFIED_WASTE','UNIDENTIFIED_OBJECT','REJECTED_LOW_CONFIDENCE','BLOCKED_BIN_FULL'].includes(action)) return 'warning';
-    return 'info';
-}
-
-function getActionLabel(action) {
-    const m = {
-        QUEUED_FOR_SORTING: 'Queued for Sorting',
-        REJECTED_LOW_CONFIDENCE: 'Pending Review',
-        UNCLASSIFIED_WASTE: 'Unclassified Waste',
-        UNIDENTIFIED_OBJECT: 'Unclassified Waste',
-        MANUALLY_CONFIRMED_FOR_SORTING: 'Manually Confirmed',
-        MANUALLY_RECLASSIFIED_FOR_SORTING: 'Manually Reclassified',
-        MANUALLY_APPROVED_FOR_SORTING: 'Manually Approved',
-        BLOCKED_BIN_FULL: 'Blocked - Bin Full',
-        SORTED_ON_DEVICE: 'Sorted on Device'
-    };
-    return m[action] || action || '—';
-}
-
-async function req(url, opts) {
-  const r = await fetch(url, {credentials:'same-origin', headers:{'Content-Type':'application/json'}, ...opts});
-  let d;
-  try { d = await r.json(); } catch { throw Error('Unreadable response'); }
-  if (!r.ok) throw Error(d.error || 'Request failed (' + r.status + ')');
-  return d;
-}
-
-async function loadDashboard() {
-  try {
-    const [stat, monitor, dss, det, alerts, history, collection] = await Promise.all([
-      req('api/maintenance_dashboard.php'),
-      req('api/maintenance_monitoring.php'),
-      req('api/maintenance_dss.php'),
-      req('api/latest_detection.php'),
-      req('api/maintenance_alerts.php'),
-      req('api/maintenance_history.php'),
-      req('api/maintenance_collection.php')
-    ]).catch(e => { console.error('Dashboard API error:', e); throw e; });
-
-    const s = stat.stats || {};
-    const machineComponents = [
-        { key: 'esp32', label: 'ESP32 Device', icon: '📡', type: 'IoT / Sensors' },
-        { key: 'ultrasonic', label: 'Ultrasonic Sensors', icon: '📏', type: 'Fill Level' },
-        { key: 'webcam', label: 'Webcam / AI Classifier', icon: '📷', type: 'Waste Detection' },
-        { key: 'conveyor', label: 'Conveyor Motor', icon: '⚙️', type: 'Waste Transport' },
-        { key: 'sorting', label: 'Sorting Mechanism', icon: '🔄', type: 'Gate & Motor' }
-    ];
-
-    // Map devices to components
-    const deviceMap = {};
-    if (monitor.devices) {
-        monitor.devices.forEach(d => {
-            const name = (d.device || '').toLowerCase();
-            if (name.includes('esp') || name.includes('esp32')) deviceMap.esp32 = d;
-            else if (name.includes('ultra') || name.includes('sensor')) deviceMap.ultrasonic = d;
-            else if (name.includes('cam') || name.includes('webcam')) deviceMap.webcam = d;
-            else if (name.includes('motor') || name.includes('conveyor')) deviceMap.conveyor = d;
-            else if (name.includes('sort') || name.includes('gate')) deviceMap.sorting = d;
-        });
-    }
-
-    // Update summary stats
-    $('#stat-machine-status').textContent = Object.values(deviceMap).some(d => d.seconds_since_update < 300) ? 'Operational' : 'Offline';
-    $('#stat-pending-collection').textContent = s.needs_collection ?? 0;
-    $('#stat-completed-today').textContent = s.collected_today ?? 0;
-    $('#stat-active-alerts').textContent = s.active_alerts ?? 0;
-
-    greeting();
-    updateWelcomeDate();
-
-    // Machine Status Grid
-    const machineGrid = $('#machine-status-grid');
-    if (machineGrid) {
-        machineGrid.innerHTML = machineComponents.map(comp => {
-            const device = deviceMap[comp.key];
-            const isOnline = device && device.seconds_since_update < 300;
-            const lastSeen = device ? `${Math.floor(device.seconds_since_update)}s ago` : 'No data';
-            const ip = device ? device.ip : 'N/A';
-            const info = device ? device.info : 'Status unavailable';
-            
-            return `
-                <div class="machine-status-card ${isOnline ? 'online' : 'offline'}">
-                    <div class="machine-header">
-                        <span class="machine-icon">${comp.icon}</span>
-                        <div class="machine-info">
-                            <h4>${comp.label}</h4>
-                            <small>${comp.type}</small>
-                        </div>
-                        <span class="machine-status ${isOnline ? 'online' : 'offline'}">${isOnline ? 'Operational' : 'Offline'}</span>
-                    </div>
-                    <div class="machine-details">
-                        <div class="detail-row"><span>IP Address:</span><span>${esc(ip)}</span></div>
-                        <div class="detail-row"><span>Last Communication:</span><span>${esc(lastSeen)}</span></div>
-                        <div class="detail-row"><span>Details:</span><span>${esc(info)}</span></div>
-                    </div>
-                </div>
-            `;
-        }).join('');
-    }
-
-    // Collection Tasks Summary
-    const collectionSummary = $('#collection-tasks-summary');
-    if (collectionSummary) {
-        const binsNeeding = collection.bins_needing_collection || [];
-        if (binsNeeding.length > 0) {
-            collectionSummary.innerHTML = binsNeeding.slice(0, 3).map(bin => {
-                const fillPercent = parseFloat(bin.fill_percent) || 0;
-                const status = bin.status || 'Normal';
-                const priorityScore = bin.priority_score ? parseFloat(bin.priority_score) : 0;
-                const priorityClass = priorityScore >= 80 ? 'critical' : priorityScore >= 60 ? 'high' : priorityScore >= 40 ? 'medium' : 'low';
-                const statusClass = getBinStatusClass(fillPercent, status);
-                const statusText = getBinStatusText(fillPercent, status);
-                const isInProgress = status === 'In Collection';
-                
-                return `
-                    <div class="collection-task-card ${statusClass} ${priorityClass}">
-                        <div class="task-header">
-                            <div class="task-info">
-                                <h4>${bin.waste_type} - ${bin.name}</h4>
-                                <p class="task-detail">DSS Priority: ${priorityScore.toFixed(1)}% - ${priorityScore >= 80 ? 'Collect Immediately' : priorityScore >= 60 ? 'High Priority' : priorityScore >= 40 ? 'Moderate Priority' : 'Low Priority'}</p>
-                            </div>
-                            <span class="task-status ${statusClass}">${statusText}</span>
-                        </div>
-                        <div class="task-metrics">
-                            <div class="metric">
-                                <label>Fill Level</label>
-                                <div class="metric-value">${fillPercent.toFixed(1)}%</div>
-                            </div>
-                            <div class="metric">
-                                <label>Recommendation</label>
-                                <div class="metric-value">${bin.collection_recommendation || 'N/A'}</div>
-                            </div>
-                        </div>
-                        <div class="fill-progress-bar">
-                            <div class="fill-progress ${statusClass}" style="width: ${Math.min(100, fillPercent)}%"></div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        } else {
-            collectionSummary.innerHTML = emptyState('No Collection Tasks', 'All bins are at normal fill levels.', '✓');
-        }
-    }
-
-    // Bin Monitoring Grid
-    const binGrid = $('#bin-monitoring-grid');
-    if (binGrid) {
-        const bins = monitor.bins || [];
-        if (bins.length > 0) {
-            binGrid.innerHTML = bins.map(bin => {
-                const hasSensorReading = Number(bin.sensor_available) === 1;
-                const fillPercent = hasSensorReading ? parseFloat(bin.fill_percent) || 0 : 0;
-                const status = hasSensorReading ? (bin.status || 'Normal') : 'Offline';
-                const statusClass = getBinStatusClass(fillPercent, status);
-                const statusText = getBinStatusText(fillPercent, status);
-                const distance = hasSensorReading && bin.distance_cm !== null ? `${bin.distance_cm}cm` : 'Unavailable';
-                const lastUpdate = hasSensorReading ? new Date(bin.updated_at).toLocaleString() : 'No sensor readings';
-                const fillLevel = hasSensorReading ? `${fillPercent.toFixed(1)}%` : 'Unavailable';
-                
-                return `
-                    <div class="bin-monitoring-card ${statusClass}">
-                        <div class="bin-header">
-                            <h4>${bin.waste_type}</h4>
-                            <span class="bin-status ${statusClass}">${statusText}</span>
-                        </div>
-                        <div class="bin-metrics">
-                            <div class="metric">
-                                <label>Fill Level</label>
-                                <div class="metric-value">${fillLevel}</div>
-                            </div>
-                            <div class="metric">
-                                <label>Distance</label>
-                                <div class="metric-value">${distance}</div>
-                            </div>
-                            <div class="metric">
-                                <label>Condition</label>
-                                <div class="metric-value">${hasSensorReading ? status : 'Sensor data unavailable'}</div>
-                            </div>
-                            <div class="metric">
-                                <label>Last Update</label>
-                                <div class="metric-value">${lastUpdate}</div>
-                            </div>
-                        </div>
-                        <div class="fill-progress-bar">
-                            <div class="fill-progress ${statusClass}" style="width: ${fillPercent}%"></div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        } else {
-            binGrid.innerHTML = emptyState('No Bin Data', 'No waste bins are currently registered.', '📊');
-        }
-    }
-
-    // Latest Detection
-    const latestDiv = $('#latest-detection');
-    if (latestDiv) {
-        if (det.ok) {
-            latestDiv.innerHTML = `
-                <div class="detection-summary-card ${getActionClass(det.action_taken)}">
-                    <div class="detection-summary-header">
-                        <div class="detection-type">
-                            <span class="detection-icon">${getBinEmoji(det.waste_type)}</span>
-                            <div>
-                                <h4>${det.waste_type}</h4>
-                                <p>Confidence: <strong>${det.confidence}%</strong></p>
-                            </div>
-                        </div>
-                        <span class="status-badge ${getActionClass(det.action_taken)}">${getActionLabel(det.action_taken)}</span>
-                    </div>
-                    <div class="detection-summary-details">
-                        <div class="detail-item"><span class="detail-label">Detected At</span><span class="detail-value">${new Date(det.created_at).toLocaleString()}</span></div>
-                        <div class="detail-item"><span class="detail-label">Action Taken</span><span class="detail-value">${getActionLabel(det.action_taken)}</span></div>
-                        ${det.gate_angle ? `<div class="detail-item"><span class="detail-label">Gate Angle</span><span class="detail-value">${det.gate_angle}°</span></div>` : ''}
-                    </div>
-                </div>
-            `;
-        } else {
-            latestDiv.innerHTML = emptyState('No AI Detections Yet', 'Waiting for the webcam-based classifier to produce a result.', '🔍');
-        }
-    }
-
-    // Alerts
-    const alertList = $('#alert-list');
-    if (alertList) {
-        const alertsData = alerts.alerts || [];
-        if (alertsData.length > 0) {
-            alertList.innerHTML = alertsData.slice(0, 5).map(alert => `
-                <div class="alert-item ${alert.priority} ${alert.status === 'open' ? 'unread' : ''}">
-                    <div class="alert-content">
-                        <h4 class="alert-title">${esc(({unclassified_waste:'Unclassified Waste',low_confidence_classification:'Low-Confidence Classification',dss_priority:'DSS Collection Alert',bin_full:'Bin Full',bin_near_full:'Bin Near Full'})[alert.alert_type]||String(alert.alert_type).replace(/_/g,' '))}</h4>
-                        <p class="alert-description">${esc(alert.description)}</p>
-                        ${alert.bin_name ? `<p class="alert-bin">Bin: ${esc(alert.bin_name)} (${esc(alert.waste_type)})</p>` : ''}
-                        <p class="alert-time">${new Date(alert.created_at).toLocaleString()}</p>
-                    </div>
-                    <div class="alert-badges">
-                        <span class="alert-badge ${alert.priority}">${esc(alert.priority)}</span>
-                        <span class="alert-badge status-${alert.status}">${esc(alert.status)}</span>
-                    </div>
-                </div>
-            `).join('');
-        } else {
-            alertList.innerHTML = emptyState('No Alerts', 'No active alerts at this time.', '🔔');
-        }
-    }
-
-    // Recent Operations
-    const recentOps = $('#recent-operations');
-    if (recentOps) {
-        const ops = [...(history.history || []), ...(collection.recent_operations || [])]
-            .sort((a, b) => new Date(b.collected_at || b.created_at) - new Date(a.collected_at || a.created_at))
-            .slice(0, 5);
-        
-        if (ops.length > 0) {
-            recentOps.innerHTML = ops.map(op => {
-                const time = op.collected_at || op.created_at;
-                const type = op.waste_type ? `${op.waste_type} ${op.collection_status ? 'Collection' : 'Detection'}` : op.activity_type ? op.activity_type.replace('_', ' ') : 'Activity';
-                const user = op.collected_by || op.performed_by || 'System';
-                const note = op.note || op.description || '';
-                
-                return `
-                    <div class="recent-op-item">
-                        <div class="recent-op-info">
-                            <h4>${esc(type)}</h4>
-                            <p>${esc(op.bin_name || '')} \u00b7 by ${esc(user)}</p>
-                            <small>${new Date(time).toLocaleString()}</small>
-                            ${note ? `<p class="recent-op-note">${esc(note)}</p>` : ''}
-                        </div>
-                        <span class="recent-op-status ${op.collection_status || ''}">${esc(op.collection_status || op.status || '')}</span>
-                    </div>
-                `;
-            }).join('');
-        } else {
-            recentOps.innerHTML = emptyState('No Recent Operations', 'No operational activities recorded yet.', '📋');
-        }
-    }
-
-  } catch (err) {
-    console.error('Dashboard error:', err);
-    // Don't overwrite the whole content, just show error in specific sections
+  function display(value) {
+    return value === null || value === undefined || value === '' ? '—' : String(value);
   }
-}
 
-loadDashboard();
-setInterval(loadDashboard, 30000);
-})();
+  function number(value) {
+    if (value === null || value === undefined || value === '') return null;
+    var parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function parsedDate(value) {
+    if (!value) return null;
+    var parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  function date(value) {
+    var parsed = parsedDate(value);
+    return parsed ? parsed.toLocaleString() : '—';
+  }
+
+  function age(value) {
+    var parsed = parsedDate(value);
+    return parsed ? Date.now() - parsed.getTime() : null;
+  }
+
+  function relativeAge(milliseconds) {
+    if (milliseconds === null) return 'time unavailable';
+    if (milliseconds < 60000) return 'just now';
+    var minutes = Math.floor(milliseconds / 60000);
+    if (minutes < 60) return minutes + ' min ago';
+    var hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + ' hr ago';
+    return Math.floor(hours / 24) + ' day(s) ago';
+  }
+
+  function addCell(row, value) {
+    var cell = document.createElement('td');
+    cell.textContent = display(value);
+    row.appendChild(cell);
+  }
+
+  function emptyRow(body, columns, message) {
+    body.replaceChildren();
+    var row = document.createElement('tr');
+    var cell = document.createElement('td');
+    cell.colSpan = columns;
+    cell.className = 'table-empty';
+    cell.textContent = message;
+    row.appendChild(cell);
+    body.appendChild(row);
+  }
+
+  function latestBySensor(readings) {
+    var latest = {};
+    readings.forEach(function (reading) {
+      if (!latest[reading.sensor_name]) latest[reading.sensor_name] = reading;
+    });
+    return latest;
+  }
+
+  function renderBins(latest) {
+    var container = document.getElementById('latest-bins');
+    container.replaceChildren();
+
+    sensorNames.forEach(function (name) {
+      var reading = latest[name];
+      var fill = number(reading && reading.fill_percent);
+      var card = document.createElement('article');
+      card.className = 'sensor-card';
+
+      var title = document.createElement('h3');
+      title.textContent = name + ' bin';
+      card.appendChild(title);
+
+      var value = document.createElement('strong');
+      value.className = 'sensor-value';
+      value.textContent = fill === null ? 'No data' : fill.toFixed(1) + '%';
+      card.appendChild(value);
+
+      var details = document.createElement('span');
+      details.className = 'sensor-details';
+      if (!reading) {
+        details.textContent = 'No reading received yet.';
+      } else {
+        var distance = number(reading.distance_cm);
+        details.textContent = (distance === null ? 'Distance unavailable' : distance.toFixed(1) + ' cm') +
+          ' · ' + (reading.is_full === null || reading.is_full === undefined
+            ? 'status unavailable'
+            : (reading.is_full ? 'FULL' : 'not full'));
+      }
+      card.appendChild(details);
+
+      var time = document.createElement('span');
+      time.className = 'sensor-time';
+      time.textContent = reading
+        ? 'Updated ' + date(reading.created_at) + ' · ' + relativeAge(age(reading.created_at))
+        : 'Awaiting first sample';
+      card.appendChild(time);
+
+      var track = document.createElement('div');
+      track.className = 'progress-track';
+      var bar = document.createElement('div');
+      bar.className = 'progress-fill';
+      bar.style.width = (fill === null ? 0 : Math.max(0, Math.min(100, fill))) + '%';
+      if (fill !== null && fill >= 90) bar.dataset.level = 'critical';
+      else if (fill !== null && fill >= 75) bar.dataset.level = 'warning';
+      track.appendChild(bar);
+      card.appendChild(track);
+      container.appendChild(card);
+    });
+  }
+
+  function renderAlerts(latest) {
+    var container = document.getElementById('maintenance-alerts');
+    var alerts = [];
+    var hasAnyReading = sensorNames.some(function (name) { return Boolean(latest[name]); });
+
+    if (!hasAnyReading) {
+      alerts.push({
+        level: 'critical',
+        title: 'No sensor readings available',
+        message: 'Check that the ESP32 is powered, connected to Wi-Fi, and successfully posting readings to Supabase.'
+      });
+    }
+
+    sensorNames.forEach(function (name) {
+      var reading = latest[name];
+      if (!reading) {
+        if (hasAnyReading) {
+          alerts.push({
+            level: 'warning',
+            title: name + ' bin has no reading',
+            message: 'Inspect this bin’s sensor and confirm the device is sending its reading.'
+          });
+        }
+        return;
+      }
+
+      var fill = number(reading.fill_percent);
+      var elapsed = age(reading.created_at);
+      if (elapsed !== null && elapsed > freshnessLimitMs) {
+        alerts.push({
+          level: 'warning',
+          title: name + ' bin reading may be stale',
+          message: 'Last report was ' + relativeAge(elapsed) + '. Check the ESP32 connection and sensor.'
+        });
+      }
+      if (fill === null && reading.is_full !== true) {
+        alerts.push({
+          level: 'warning',
+          title: name + ' bin fill estimate is unavailable',
+          message: 'Inspect the sensor and confirm the ESP32 is sending a valid fill percentage.'
+        });
+      } else if (fill !== null && (fill < 0 || fill > 100)) {
+        alerts.push({
+          level: 'critical',
+          title: name + ' bin reports an invalid fill level',
+          message: 'The received value is ' + fill + '%. Inspect the sensor calibration and firmware mapping.'
+        });
+      } else if (reading.is_full === true || (fill !== null && fill >= 100)) {
+        alerts.push({
+          level: 'critical',
+          title: name + ' bin is full',
+          message: 'Arrange collection, then confirm the bin is clear and the sensor reports normally.'
+        });
+      } else if (fill !== null && fill >= 90) {
+        alerts.push({
+          level: 'warning',
+          title: name + ' bin is nearly full',
+          message: 'Plan collection soon and recheck the fill estimate after service.'
+        });
+      } else if (fill !== null && fill >= 75) {
+        alerts.push({
+          level: 'warning',
+          title: name + ' bin is filling up',
+          message: 'Schedule a check or collection before it reaches capacity.'
+        });
+      }
+    });
+
+    container.replaceChildren();
+    if (!alerts.length) {
+      var allClear = document.createElement('article');
+      allClear.className = 'alert-item';
+      var title = document.createElement('strong');
+      title.textContent = 'No immediate action indicated';
+      var message = document.createElement('p');
+      message.textContent = 'Latest readings are available and no bin has reached the configured high-fill threshold.';
+      allClear.append(title, message);
+      container.appendChild(allClear);
+      return;
+    }
+
+    alerts.forEach(function (alert) {
+      var item = document.createElement('article');
+      item.className = 'alert-item';
+      item.dataset.level = alert.level;
+      var title = document.createElement('strong');
+      title.textContent = alert.title;
+      var message = document.createElement('p');
+      message.textContent = alert.message;
+      item.append(title, message);
+      container.appendChild(item);
+    });
+  }
+
+  function renderSensorHistory(readings) {
+    var body = document.getElementById('sensor-history-rows');
+    if (!readings.length) {
+      emptyRow(body, 6, 'No sensor readings have been recorded yet.');
+      return;
+    }
+    body.replaceChildren();
+    readings.slice(0, 30).forEach(function (reading) {
+      var row = document.createElement('tr');
+      var fill = number(reading.fill_percent);
+      var distance = number(reading.distance_cm);
+      addCell(row, date(reading.created_at));
+      addCell(row, reading.sensor_name);
+      addCell(row, fill === null ? 'Unavailable' : fill.toFixed(1) + '%');
+      addCell(row, distance === null ? '—' : distance.toFixed(1) + ' cm');
+      addCell(row, reading.is_full === null ? '—' : (reading.is_full ? 'Yes' : 'No'));
+      addCell(row, reading.device_id);
+      body.appendChild(row);
+    });
+  }
+
+  function renderDetectionHistory(detections) {
+    var body = document.getElementById('detection-history-rows');
+    if (!detections.length) {
+      emptyRow(body, 4, 'No detections have been recorded yet.');
+      return;
+    }
+    body.replaceChildren();
+    detections.slice(0, 10).forEach(function (record) {
+      var row = document.createElement('tr');
+      var confidence = number(record.confidence);
+      addCell(row, date(record.created_at));
+      addCell(row, record.label);
+      addCell(row, confidence === null ? '—' : confidence.toFixed(1) + '%');
+      addCell(row, record.device_id);
+      body.appendChild(row);
+    });
+  }
+
+  function render(readings, detections) {
+    var latest = latestBySensor(readings);
+    var fullBins = sensorNames.filter(function (name) {
+      var reading = latest[name];
+      var fill = number(reading && reading.fill_percent);
+      return reading && (reading.is_full === true || (fill !== null && fill >= 100));
+    }).length;
+    var highBins = sensorNames.filter(function (name) {
+      var fill = number(latest[name] && latest[name].fill_percent);
+      return fill !== null && fill >= 75;
+    }).length;
+    var newestSensorAge = readings.length ? age(readings[0].created_at) : null;
+    var latestDetection = detections.length ? detections[0] : null;
+
+    document.getElementById('metric-full-bins').textContent = String(fullBins);
+    document.getElementById('metric-high-bins').textContent = String(highBins);
+    document.getElementById('metric-last-report').textContent = readings.length
+      ? relativeAge(newestSensorAge)
+      : 'No data';
+    document.getElementById('metric-latest-detection').textContent = latestDetection
+      ? display(latestDetection.label)
+      : 'No data';
+
+    renderBins(latest);
+    renderAlerts(latest);
+    renderSensorHistory(readings);
+    renderDetectionHistory(detections);
+  }
+
+  async function refresh() {
+    if (refreshing) return;
+    refreshing = true;
+    status.textContent = 'Refreshing live Supabase data…';
+    status.dataset.kind = '';
+    try {
+      var result = await Promise.all([
+        window.SupabaseSensors.list(100, 0),
+        window.SupabaseDetections.list(100, 0)
+      ]);
+      render(result[0], result[1]);
+      status.textContent = 'Showing the latest ' + result[0].length +
+        ' sensor reading(s) and ' + result[1].length + ' detection(s).';
+    } catch (error) {
+      status.textContent = error.message || 'Could not load Supabase data.';
+      status.dataset.kind = 'error';
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  async function start() {
+    try {
+      var current = await window.SupabaseAuth.requireRole('maintenance');
+      if (!current) return;
+      document.getElementById('current-user').textContent =
+        current.profile.full_name || current.profile.username;
+      document.getElementById('refresh-dashboard').addEventListener('click', refresh);
+      document.getElementById('logout-button').addEventListener('click', function () {
+        window.SupabaseAuth.signOut().catch(function (error) {
+          console.error('Sign-out request failed:', error);
+        }).finally(function () {
+          window.location.replace('login.html');
+        });
+      });
+      await refresh();
+      window.setInterval(refresh, 15000);
+    } catch (error) {
+      status.textContent = error.message || 'Could not verify the maintenance session.';
+      status.dataset.kind = 'error';
+    }
+  }
+
+  start();
+}());

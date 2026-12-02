@@ -1,79 +1,66 @@
-# ESP32Dev Website Connection
+# Smart Waste System
 
-Complete solution to connect your ESP32Dev to your PHP website (XAMPP stack).
+The project connects the ESP32 sorting hardware, Flask/YOLO image detection, Supabase storage, and a role-based web dashboard.
 
-## Project Structure
+## System flow
 
-`
-Capstone2026/
-+-- config/
-¦   +-- config.php          # Website & DB configuration
-+-- api/
-¦   +-- receive.php         # Endpoint: ESP32 POSTs data here
-¦   +-- get_data.php        # Endpoint: Website fetches data
-+-- database/
-¦   +-- schema.sql          # MySQL schema
-+-- firmware/
-¦   +-- esp32_client.ino    # ESP32 Arduino sketch
-+-- index.php               # Dashboard page
-+-- README.md               # This file
-`
+1. The ESP32-CAM provides an image stream to the Flask service. Flask runs YOLO and decides the waste label and confidence.
+2. Flask saves the detection (and a private image object path) in Supabase, then makes the result available to the main ESP32.
+3. The main ESP32 sorts the item and sends the completed-cycle sensor readings to Flask.
+4. Flask writes the detection update and the plastic, paper, and bio sensor readings to Supabase.
+5. The website signs users in through Supabase Auth. Admins can review detection/sensor history and analysis; Maintenance users see current bin levels, derived alerts, and recent history.
 
-## Step 1: Set up the database
+The browser uses only the Supabase publishable key. Supabase Row Level Security protects monitoring data, while Flask keeps its Supabase secret/service-role key and device API key on the server.
 
-1. Start Apache and MySQL in XAMPP Control Panel.
-2. Open phpMyAdmin: http://localhost/phpmyadmin
-3. Create a new database named capstone_esp32.
-4. Import database/schema.sql (or paste the SQL into the SQL tab).
+## Supabase setup
 
-## Step 2: Configure the website
+1. In Supabase SQL Editor, run [`database/supabase_detections_read.sql`](database/supabase_detections_read.sql). It expects the existing `public.detections` table with `device_id`, `label`, `confidence`, `image_name`, `rssi`, and `created_at` columns. The script creates role profiles, sensor history, read policies, a private image bucket, and the server-only write function.
+2. In **Authentication â†’ Providers**, enable Email/Password sign-in and disable public sign-ups. Accounts should only be created by an administrator.
+3. In **Authentication â†’ Users**, create a confirmed user with email `admin@smartwaste.local` and a strong password that you choose and store privately.
+4. Back in SQL Editor, run the Admin profile `INSERT` snippet at the bottom of the SQL setup file. It assigns the Auth user the `admin` role and username `admin`.
+5. Deploy the account-creation Edge Function from the repository root after installing/authenticating/linking the Supabase CLI:
 
-1. Open config/config.php and verify the settings:
-   - DB_USER, DB_PASS — match your MySQL credentials (XAMPP default: root / empty)
-   - API_KEY — shared secret between ESP32 and website
-   - SITE_URL — your website URL
+   ```powershell
+   supabase login
+   supabase link --project-ref txablghthxlydmrzeyuc
+   supabase functions deploy create-maintenance-user
+   ```
 
-## Step 3: Test the website
+   The function uses Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment values. Never put a service-role/secret key in browser code or firmware. The function verifies the caller's JWT and Admin profile before creating a Maintenance user.
+6. Confirm [`legacy/js/supabase_config.js`](legacy/js/supabase_config.js) has the correct project URL and publishable key. This key is intended for browser use; access is controlled by Auth and RLS.
 
-1. Visit: http://localhost/Capstone2026/index.php
-2. You should see the dashboard (empty until ESP32 sends data).
+The login accepts usernames (not email addresses). Internally, the website maps them to `username@smartwaste.local`. Maintenance accounts are created on the Admin **Maintenance accounts** page; their passwords must be at least eight characters.
 
-## Step 4: Configure and upload ESP32 firmware
+## Run the website
 
-1. Open irmware/esp32_client.ino in Arduino IDE.
-2. Install the **ArduinoJson** library via Library Manager (Sketch > Include Library > Manage Libraries).
-3. Update the user configuration at the top of the sketch:
-   - WIFI_SSID / WIFI_PASSWORD — your WiFi network
-   - API_URL — use your computer's **local IP** (not localhost), e.g.
-     http://192.168.1.100/Capstone2026/api/receive.php
-   - API_KEY — must match config/config.php
-   - DEVICE_ID — unique name for this ESP32
-4. Select Tools > Board > ESP32 Dev Module.
-5. Select your COM port and click Upload.
-6. Open Serial Monitor (115200 baud) to see connection and upload status.
+Serve the repository through Apache/PHP (for example, in XAMPP) and open the project root. `index.php` redirects to `legacy/login.html`. Do not open the HTML using `file://`; the browser needs an HTTP origin to call Supabase.
 
-## Step 5: Verify data flow
+After signing in, select the matching role on the login screen:
 
-1. After the ESP32 connects and sends its first reading, refresh
-   http://localhost/Capstone2026/index.php
-2. You should see the sensor data appear in the table.
+- **Admin:** all detections and sensor history, category/confidence analysis, latest bin readings, and Maintenance account creation.
+- **Maintenance:** latest bin status, fill-level/staleness recommendations, and recent detection/sensor history.
 
-## API Details
+The dashboard derives its operational prompts from readings; it does not send push notifications or create collection records. Sensor freshness warnings use a 30-minute threshold. Reading history is loaded from Supabase, not mock data.
 
-### ESP32 ? Website (POST)
-- URL: /api/receive.php
-- Method: POST
-- Headers: Content-Type: application/json, X-API-KEY: esp32_secret_key_2026
-- Body: {"device_id":"ESP32_DEV_01","temperature":24.5,"humidity":60.2,"pressure":1013.25,"rssi":-45}
+## Flask and firmware configuration
 
-### Website ? Data (GET)
-- URL: /api/get_data.php?limit=50
-- Method: GET
-- Returns JSON array of recent readings.
+Keep Flask credentials in a private server-side `.env`, not in the repository:
 
-## Troubleshooting
+```dotenv
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_SECRET_KEY=YOUR_SERVER_ONLY_SUPABASE_SECRET
+WASTE_API_KEY=YOUR_RANDOM_DEVICE_API_KEY
+```
 
-- **ESP32 can't reach the website:** Make sure you use your computer's local IP address (e.g., 192.168.x.x), not localhost. Both devices must be on the same WiFi network.
-- **Database connection error:** Verify MySQL is running and DB_USER/DB_PASS in config/config.php are correct.
-- **401 Unauthorized:** Make sure the X-API-KEY header in the ESP32 sketch matches API_KEY in config/config.php.
-- **CORS issues:** The API already sends Access-Control-Allow-Origin: *.
+Set the firmware's local `DEVICE_API_KEY` to the same `WASTE_API_KEY`. Keep the `.env`, service-role/secret key, device key, Wi-Fi credentials, and firmware `secrets.h` out of version control. Set the Flask stream URL to the ESP32-CAM address and the firmware API URL to the Flask server address reachable on the local network.
+
+The current data model saves a detection when Flask accepts it and saves sensor readings when a sorting cycle completes. A missing sensor row means no completed cycle has uploaded that sensor sample; it is not a continuous heartbeat. Images are stored in the private `detection-images` bucket and the dashboard displays object paths rather than public image URLs.
+
+## Setup verification
+
+- Sign in as `admin` and confirm the Admin dashboard loads without a Supabase permission error.
+- Create a Maintenance account in the Admin account page; sign out and verify that account can access only the Maintenance dashboard.
+- Verify public registration is disabled and the old no-login preview redirects to sign-in.
+- Run one test sorting cycle and confirm one detection and its sensor readings appear in both dashboards.
+
+Live reads/writes require the SQL setup, Auth users, and Edge Function deployment above. Do not copy real Supabase secret keys or device credentials into issues, screenshots, source files, or chat messages.

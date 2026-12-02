@@ -1,0 +1,94 @@
+.supabase-monitor {
+    margin-top: 24px;
+}
+
+.supabase-monitor-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.supabase-monitor-header h2,
+.supabase-monitor h3 {
+    margin: 0;
+}
+
+.supabase-monitor-status {
+    margin: 6px 0 0;
+    color: #527c78;
+    font-size: 0.88rem;
+}
+
+.supabase-sensor-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.supabase-sensor-card {
+    padding: 14px;
+    border: 1px solid #d5e7df;
+    border-radius: 12px;
+    background: #f7fbf8;
+}
+
+.supabase-sensor-card h3 {
+    margin-bottom: 8px;
+    color: #073d3b;
+    font-size: 0.95rem;
+}
+
+.supabase-sensor-card strong {
+    display: block;
+    color: #073d3b;
+    font-size: 1.6rem;
+}
+
+.supabase-sensor-card p {
+    margin: 6px 0 0;
+    color: #527c78;
+    font-size: 0.82rem;
+}
+
+.supabase-monitor-section {
+    margin-top: 20px;
+}
+
+.supabase-monitor-section h3 {
+    margin-bottom: 10px;
+}
+
+.supabase-monitor .table-wrap {
+    overflow-x: auto;
+    border: 1px solid #d5e7df;
+    border-radius: 10px;
+}
+
+.supabase-monitor table {
+    width: 100%;
+    min-width: 700px;
+    border-collapse: collapse;
+}
+
+.supabase-monitor th,
+.supabase-monitor td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #e5eee9;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.supabase-monitor th {
+    background: #eaf5ef;
+    color: #073d3b;
+    font-weight: 700;
+}
+
+@media (max-width: 600px) {
+    .supabase-monitor-header {
+        flex-direction: column;
+    }
+}

@@ -1,0 +1,137 @@
+.preview-notice {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid #f0d48b;
+    border-radius: 10px;
+    background: #fff8df;
+    color: #70551a;
+    font-size: 0.84rem;
+}
+
+.login-link {
+    color: var(--lime);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.login-link:hover {
+    text-decoration: underline;
+}
+
+.role-tabs {
+    display: flex;
+    gap: 8px;
+    margin: 4px 0 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.role-tab {
+    padding: 11px 18px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.role-tab[aria-selected="true"] {
+    border-bottom-color: var(--lime);
+    color: var(--forest);
+}
+
+.role-tab:focus-visible,
+.login-link:focus-visible {
+    outline: 3px solid var(--lime);
+    outline-offset: 3px;
+}
+
+.preview-status {
+    min-height: 1.5em;
+    margin: 8px 0 18px;
+    color: var(--muted);
+}
+
+.role-panel[hidden] {
+    display: none;
+}
+
+.role-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.metric-card .eyebrow {
+    margin-bottom: 8px;
+}
+
+.metric-value {
+    display: block;
+    color: var(--forest);
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.metric-value.metric-text {
+    font-size: 1.25rem;
+}
+
+.metric-card > p:last-child {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 0.84rem;
+}
+
+.role-panel > .panel h2 {
+    margin-top: 0;
+}
+
+.sensor-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+}
+
+.sensor-card {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #f7fbf8;
+}
+
+.sensor-card h3 {
+    margin: 0 0 8px;
+    color: var(--forest);
+    font-size: 0.95rem;
+    text-transform: capitalize;
+}
+
+.sensor-fill {
+    display: block;
+    color: var(--forest);
+    font-size: 1.6rem;
+}
+
+.sensor-card p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+@media (max-width: 600px) {
+    .heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .role-tab {
+        flex: 1;
+    }
+
+    .role-panel > .panel {
+        padding: 16px;
+    }
+}

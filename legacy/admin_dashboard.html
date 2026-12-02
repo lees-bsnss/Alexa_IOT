@@ -1,2 +1,143 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#062c27"><title>Admin Dashboard · Smart Waste</title><link rel="stylesheet" href="css/operations.css"><link rel="stylesheet" href="css/shared_sidebar.css"></head><body data-page="admin"><main class="shell"><header class="topbar"><a class="brand" href="admin_dashboard.html">SMART <b>WASTE</b> / OPERATIONS</a><span class="identity" id="session-user">Checking session…</span></header><header class="heading"><div><p class="eyebrow">System overview</p><h1>Admin dashboard</h1><p>Live operational records, classification outcomes, alerts and collection decision support.</p></div></header><div id="content"><p class="loading">Loading current records…</p></div></main><script src="js/operations.js" defer></script><script src="js/shared_sidebar.js" defer></script><script src="js/notifications.js" defer></script></body></html>
-a
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#063d31">
+    <title>Administrator · Smart Waste</title>
+    <link rel="icon" type="image/png" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/glass_dashboard.css">
+</head>
+<body>
+    <main class="app-shell">
+        <header class="topbar">
+            <a class="brand" href="admin_dashboard.html">SMART WASTE / ADMIN</a>
+            <div class="topbar-right">
+                <span class="user-chip" id="current-user">Checking session…</span>
+                <span class="role-chip">Administrator</span>
+                <nav class="nav-links" aria-label="Administrator navigation">
+                    <a href="#sensor-history">Sensor history</a>
+                    <a href="#detection-history">Detection history</a>
+                    <a href="users.html">Maintenance accounts</a>
+                    <button id="logout-button" type="button">Sign out</button>
+                </nav>
+            </div>
+        </header>
+
+        <section class="hero">
+            <div>
+                <p class="eyebrow">System overview</p>
+                <h1>Administrator dashboard</h1>
+                <p>Sensor status, detection results, and analysis from Supabase records.</p>
+            </div>
+            <button class="btn-secondary" id="refresh-dashboard" type="button">Refresh data</button>
+        </section>
+
+        <p class="status-message" id="dashboard-status" role="status" aria-live="polite">Loading authenticated data…</p>
+
+        <section class="metric-grid" aria-label="System analysis">
+            <article class="glass metric-card">
+                <span class="metric-label">Detections loaded</span>
+                <strong class="metric-value" id="metric-detections">—</strong>
+                <span class="metric-foot">Use Load older to include earlier records</span>
+            </article>
+            <article class="glass metric-card">
+                <span class="metric-label">Average confidence</span>
+                <strong class="metric-value" id="metric-confidence">—</strong>
+                <span class="metric-foot">Across loaded detections</span>
+            </article>
+            <article class="glass metric-card">
+                <span class="metric-label">Bins currently full</span>
+                <strong class="metric-value" id="metric-full-bins">—</strong>
+                <span class="metric-foot">Latest reading for each bin</span>
+            </article>
+            <article class="glass metric-card">
+                <span class="metric-label">Average current fill</span>
+                <strong class="metric-value" id="metric-average-fill">—</strong>
+                <span class="metric-foot">Average of available latest sensor readings</span>
+            </article>
+        </section>
+
+        <section class="content-grid">
+            <article class="glass">
+                <div class="section-heading">
+                    <div>
+                        <h2>Detection analysis</h2>
+                        <p id="analysis-count">Based on loaded detections</p>
+                    </div>
+                </div>
+                <div class="analysis-list" id="category-analysis"></div>
+            </article>
+            <article class="glass">
+                <div class="section-heading">
+                    <div>
+                        <h2>Latest bin situation</h2>
+                        <p>Most recent sample for each sensor</p>
+                    </div>
+                </div>
+                <div class="sensor-grid" id="latest-bins"></div>
+            </article>
+        </section>
+
+        <section class="glass" id="sensor-history">
+            <div class="section-heading">
+                <div>
+                    <h2>Sensor reading history</h2>
+                    <p>Readings are recorded after each completed sorting cycle.</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Device</th>
+                            <th>Sensor</th>
+                            <th>Fill</th>
+                            <th>Distance</th>
+                            <th>Full</th>
+                            <th>RSSI</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sensor-history-rows"></tbody>
+                </table>
+            </div>
+            <div class="table-actions" id="sensor-load-more-wrap">
+                <button class="btn-secondary" id="sensor-load-more" type="button">Load older readings</button>
+            </div>
+        </section>
+
+        <section class="glass" id="detection-history" style="margin-top:16px">
+            <div class="section-heading">
+                <div>
+                    <h2>Detection history</h2>
+                    <p>Image files are private; the saved object path is shown.</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Device</th>
+                            <th>Label</th>
+                            <th>Confidence</th>
+                            <th>Image path</th>
+                            <th>RSSI</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detection-history-rows"></tbody>
+                </table>
+            </div>
+            <div class="table-actions" id="detection-load-more-wrap">
+                <button class="btn-secondary" id="detection-load-more" type="button">Load older detections</button>
+            </div>
+        </section>
+        <p class="page-footer">Data refreshes every 15 seconds. Analysis updates as older records are loaded.</p>
+    </main>
+    <script src="js/supabase_config.js"></script>
+    <script src="js/supabase_auth.js" defer></script>
+    <script src="js/supabase_client.js" defer></script>
+    <script src="js/admin_dashboard.js" defer></script>
+</body>
+</html>

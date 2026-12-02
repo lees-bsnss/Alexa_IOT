@@ -13,10 +13,11 @@ var icons = {
     logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>'
   };
   // Pages restricted to administrators. Maintenance Staff are redirected away.
-  var adminOnlyPages = ['admin_dashboard.html', 'users.html', 'classification_records.html', 'collection_reports.html', 'settings.html'];
+  var adminOnlyPages = ['admin_dashboard.html', 'users.html', 'classification_records.html', 'collection_reports.html', 'settings.html', 'detections.html'];
   var adminItems = [
     ['index.html', 'Dashboard', icons.dashboard],
     ['monitoring.html', 'Bin Monitoring', icons.monitoring],
+    ['detections.html', 'ESP32 Detections', icons.classification],
     ['classification_records.html', 'Classification Records', icons.classification],
     ['alerts.html', 'Alerts', icons.alerts],
     ['collection_reports.html', 'Collection Reports', icons.reports],
