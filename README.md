@@ -6,26 +6,27 @@ The project connects the ESP32 sorting hardware, Flask/YOLO image detection, Sup
 
 1. The ESP32-CAM provides an image stream to the Flask service. Flask runs YOLO and decides the waste label and confidence.
 2. Flask saves the detection (and a private image object path) in Supabase, then makes the result available to the main ESP32.
-3. The main ESP32 sorts the item and sends the completed-cycle sensor readings to Flask.
-4. Flask writes the detection update and the plastic, paper, and bio sensor readings to Supabase.
+3. The main ESP32 sorts the item and reports completion to Flask.
+4. The ESP32 posts the plastic, paper, and bio readings directly to Supabase `bin_readings`, linked by the detection UUID.
 5. The website signs users in through Supabase Auth. Admins can review detection/sensor history and analysis; Maintenance users see current bin levels, derived alerts, and recent history.
 
-The browser uses only the Supabase publishable key. Supabase Row Level Security protects monitoring data, while Flask keeps its Supabase secret/service-role key and device API key on the server.
+The browser and ESP32 use the Supabase publishable key; Row Level Security controls their access. Flask keeps the Supabase secret/service-role key on the server and validates the device API key for detection/completion requests. The ESP32's publishable key is public, so the direct-write RLS policy is only a prototype-level restriction; use an authenticated Edge Function for stronger device authentication.
 
 ## Supabase setup
 
-1. In Supabase SQL Editor, run [`database/supabase_detections_read.sql`](database/supabase_detections_read.sql). It expects the existing `public.detections` table with `device_id`, `label`, `confidence`, `image_name`, `rssi`, and `created_at` columns. The script creates role profiles, sensor history, read policies, a private image bucket, and the server-only write function.
-2. In **Authentication → Providers**, enable Email/Password sign-in and disable public sign-ups. Accounts should only be created by an administrator.
-3. In **Authentication → Users**, create a confirmed user with email `admin@smartwaste.local` and a strong password that you choose and store privately.
-4. Back in SQL Editor, run the Admin profile `INSERT` snippet at the bottom of the SQL setup file. It assigns the Auth user the `admin` role and username `admin`.
-5. Install the Supabase CLI on Windows with Scoop (once; if `scoop` is not recognized, install Scoop from [scoop.sh](https://scoop.sh/) and reopen PowerShell):
+1. In Supabase SQL Editor, run [`database/supabase_detections_read.sql`](database/supabase_detections_read.sql). It expects the existing `public.detections` table with `device_id`, `label`, `confidence`, `image_name`, `rssi`, and `created_at` columns. The script creates role profiles, legacy sensor history, read policies, a private image bucket, and the server-only write function.
+2. After confirming `public.bin_readings` exists, run [`database/bin_readings_esp32_direct_insert.sql`](database/bin_readings_esp32_direct_insert.sql). It grants the ESP32's anon role insert-only access scoped to `device_id = 'waste-sorter-1'` and grants monitoring users read access.
+3. In **Authentication → Providers**, enable Email/Password sign-in and disable public sign-ups. Accounts should only be created by an administrator.
+4. In **Authentication → Users**, create a confirmed user with email `admin@smartwaste.local` and a strong password that you choose and store privately.
+5. Back in SQL Editor, run the Admin profile `INSERT` snippet at the bottom of the SQL setup file. It assigns the Auth user the `admin` role and username `admin`.
+6. Install the Supabase CLI on Windows with Scoop (once; if `scoop` is not recognized, install Scoop from [scoop.sh](https://scoop.sh/) and reopen PowerShell):
 
    ```powershell
    scoop bucket add supabase https://github.com/supabase/scoop-bucket.git
    scoop install supabase
    ```
 
-6. From the repository root, initialize the Supabase CLI project once, sign in, link the hosted project, and deploy the account-creation function:
+7. From the repository root, initialize the Supabase CLI project once, sign in, link the hosted project, and deploy the account-creation function:
 
    ```powershell
    supabase --version
@@ -36,7 +37,7 @@ The browser uses only the Supabase publishable key. Supabase Row Level Security 
    ```
 
    `supabase init` creates the local CLI configuration; it does not start local Supabase services, and `supabase start` is not needed to deploy this function. The function uses Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment values. Never put a service-role/secret key in browser code or firmware. The function verifies the caller's JWT and Admin profile before creating a Maintenance user.
-7. Confirm [`legacy/js/supabase_config.js`](legacy/js/supabase_config.js) has the correct project URL and publishable key. This key is intended for browser use; access is controlled by Auth and RLS.
+8. Confirm [`legacy/js/supabase_config.js`](legacy/js/supabase_config.js) has the correct project URL and publishable key. This key is intended for browser use; access is controlled by Auth and RLS.
 
 The login accepts usernames (not email addresses). Internally, the website maps them to `username@smartwaste.local`. Maintenance accounts are created on the Admin **Maintenance accounts** page; their passwords must be at least eight characters.
 
@@ -67,7 +68,7 @@ The dashboard derives its operational prompts from readings; it does not send pu
 
 ## Flask and firmware configuration
 
-Keep Flask credentials in a private server-side `.env`, not in the repository:
+For a standalone Flask server, keep credentials in a private server-side `.env`, not in the repository. If using the Jupyter notebook version, enter the server-only values in its settings cell and keep that notebook private:
 
 ```dotenv
 SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -75,9 +76,9 @@ SUPABASE_SECRET_KEY=YOUR_SERVER_ONLY_SUPABASE_SECRET
 WASTE_API_KEY=YOUR_RANDOM_DEVICE_API_KEY
 ```
 
-Set the firmware's local `DEVICE_API_KEY` to the same `WASTE_API_KEY`. Keep the `.env`, service-role/secret key, device key, Wi-Fi credentials, and firmware `secrets.h` out of version control. Set the Flask stream URL to the ESP32-CAM address and the firmware API URL to the Flask server address reachable on the local network.
+Set the firmware's `DEVICE_API_KEY` to the same `WASTE_API_KEY`, and set `SUPABASE_PUBLISHABLE_KEY` to the project's publishable key. Never put the Supabase secret/service-role key in the firmware. Keep the `.env`, server secret, device key, Wi-Fi credentials, and firmware `secrets.h` out of version control. Set the Flask stream URL to the ESP32-CAM address and the firmware API URL to the Flask server address reachable on the local network.
 
-The current data model saves a detection when Flask accepts it and saves sensor readings when a sorting cycle completes. A missing sensor row means no completed cycle has uploaded that sensor sample; it is not a continuous heartbeat. Images are stored in the private `detection-images` bucket. The Admin dashboard creates 15-minute signed image links under an Admin-only Storage read policy; images are not made public.
+The current data model saves a detection when Flask accepts it and saves one set of sensor readings to `bin_readings` when a sorting cycle completes. A missing sensor row means no completed cycle has uploaded that sensor sample; it is not a continuous heartbeat. Images are stored in the private `detection-images` bucket. The Admin dashboard creates 15-minute signed image links under an Admin-only Storage read policy; images are not made public.
 
 ## Setup verification
 
@@ -86,4 +87,4 @@ The current data model saves a detection when Flask accepts it and saves sensor 
 - Verify public registration is disabled and the old no-login preview redirects to sign-in.
 - Run one test sorting cycle and confirm one detection and its sensor readings appear in both dashboards.
 
-Live reads/writes require the SQL setup, Auth users, and Edge Function deployment above. Do not copy real Supabase secret keys or device credentials into issues, screenshots, source files, or chat messages.
+Live website reads require the SQL setup, Auth users, and account-creation Edge Function above. Direct ESP32 inserts require `database/bin_readings_esp32_direct_insert.sql` and the publishable key in the firmware. Flask detection writes require its server-only Supabase secret. Do not copy real Supabase secret keys or device credentials into issues, screenshots, source files, or chat messages.

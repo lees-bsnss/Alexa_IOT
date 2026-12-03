@@ -123,7 +123,7 @@
   window.SupabaseSensors = {
     list: function (limit, offset) {
       return listRows(
-        'sensor_readings',
+        'bin_readings',
         'id,detection_id,device_id,sensor_name,distance_cm,fill_percent,is_full,rssi,created_at',
         limit,
         offset,
