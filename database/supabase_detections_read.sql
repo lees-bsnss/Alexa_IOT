@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.profiles FROM PUBLIC, anon;
 REVOKE INSERT, UPDATE, DELETE ON public.profiles FROM authenticated;
-GRANT SELECT ON public.profiles TO authenticated;
+GRANT SELECT ON public.profiles TO authenticated, service_role;
+GRANT INSERT ON public.profiles TO service_role;
 
 CREATE OR REPLACE FUNCTION public.current_user_is_admin()
 RETURNS boolean
@@ -96,6 +97,16 @@ USING (public.current_user_can_access_monitoring());
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('detection-images', 'detection-images', false)
 ON CONFLICT (id) DO UPDATE SET public = false;
+
+DROP POLICY IF EXISTS admin_read_detection_images ON storage.objects;
+CREATE POLICY admin_read_detection_images
+ON storage.objects
+FOR SELECT
+TO authenticated
+USING (
+  bucket_id = 'detection-images'
+  AND public.current_user_is_admin()
+);
 
 CREATE UNIQUE INDEX IF NOT EXISTS detections_image_name_unique
 ON public.detections (image_name)

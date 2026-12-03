@@ -18,16 +18,25 @@ The browser uses only the Supabase publishable key. Supabase Row Level Security 
 2. In **Authentication → Providers**, enable Email/Password sign-in and disable public sign-ups. Accounts should only be created by an administrator.
 3. In **Authentication → Users**, create a confirmed user with email `admin@smartwaste.local` and a strong password that you choose and store privately.
 4. Back in SQL Editor, run the Admin profile `INSERT` snippet at the bottom of the SQL setup file. It assigns the Auth user the `admin` role and username `admin`.
-5. Deploy the account-creation Edge Function from the repository root after installing/authenticating/linking the Supabase CLI:
+5. Install the Supabase CLI on Windows with Scoop (once; if `scoop` is not recognized, install Scoop from [scoop.sh](https://scoop.sh/) and reopen PowerShell):
 
    ```powershell
+   scoop bucket add supabase https://github.com/supabase/scoop-bucket.git
+   scoop install supabase
+   ```
+
+6. From the repository root, initialize the Supabase CLI project once, sign in, link the hosted project, and deploy the account-creation function:
+
+   ```powershell
+   supabase --version
+   supabase init
    supabase login
    supabase link --project-ref txablghthxlydmrzeyuc
    supabase functions deploy create-maintenance-user
    ```
 
-   The function uses Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment values. Never put a service-role/secret key in browser code or firmware. The function verifies the caller's JWT and Admin profile before creating a Maintenance user.
-6. Confirm [`legacy/js/supabase_config.js`](legacy/js/supabase_config.js) has the correct project URL and publishable key. This key is intended for browser use; access is controlled by Auth and RLS.
+   `supabase init` creates the local CLI configuration; it does not start local Supabase services, and `supabase start` is not needed to deploy this function. The function uses Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment values. Never put a service-role/secret key in browser code or firmware. The function verifies the caller's JWT and Admin profile before creating a Maintenance user.
+7. Confirm [`legacy/js/supabase_config.js`](legacy/js/supabase_config.js) has the correct project URL and publishable key. This key is intended for browser use; access is controlled by Auth and RLS.
 
 The login accepts usernames (not email addresses). Internally, the website maps them to `username@smartwaste.local`. Maintenance accounts are created on the Admin **Maintenance accounts** page; their passwords must be at least eight characters.
 
@@ -68,7 +77,7 @@ WASTE_API_KEY=YOUR_RANDOM_DEVICE_API_KEY
 
 Set the firmware's local `DEVICE_API_KEY` to the same `WASTE_API_KEY`. Keep the `.env`, service-role/secret key, device key, Wi-Fi credentials, and firmware `secrets.h` out of version control. Set the Flask stream URL to the ESP32-CAM address and the firmware API URL to the Flask server address reachable on the local network.
 
-The current data model saves a detection when Flask accepts it and saves sensor readings when a sorting cycle completes. A missing sensor row means no completed cycle has uploaded that sensor sample; it is not a continuous heartbeat. Images are stored in the private `detection-images` bucket and the dashboard displays object paths rather than public image URLs.
+The current data model saves a detection when Flask accepts it and saves sensor readings when a sorting cycle completes. A missing sensor row means no completed cycle has uploaded that sensor sample; it is not a continuous heartbeat. Images are stored in the private `detection-images` bucket. The Admin dashboard creates 15-minute signed image links under an Admin-only Storage read policy; images are not made public.
 
 ## Setup verification
 

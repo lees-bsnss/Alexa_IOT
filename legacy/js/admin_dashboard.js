@@ -206,6 +206,83 @@
     });
   }
 
+  function renderDetectionImages() {
+    var gallery = document.getElementById('detection-image-gallery');
+    var recent = detections.slice(0, 12);
+    gallery.replaceChildren();
+
+    if (!recent.length) {
+      var empty = document.createElement('p');
+      empty.className = 'analysis-empty';
+      empty.textContent = 'No detection images have been recorded yet.';
+      gallery.appendChild(empty);
+      return;
+    }
+
+    recent.forEach(function (record) {
+      var card = document.createElement('article');
+      card.className = 'detection-card';
+
+      var frame = document.createElement('div');
+      frame.className = 'detection-image-frame';
+      card.appendChild(frame);
+
+      var imagePath = record.image_name;
+      if (typeof imagePath !== 'string' || !imagePath) {
+        var noImage = document.createElement('span');
+        noImage.className = 'detection-image-placeholder';
+        noImage.textContent = 'No image path saved for this detection.';
+        frame.appendChild(noImage);
+      } else {
+        var link = document.createElement('a');
+        link.className = 'detection-image-link';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', 'Open full detection image');
+
+        var image = document.createElement('img');
+        image.alt = 'Captured image classified as ' + display(record.label);
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        link.appendChild(image);
+        frame.appendChild(link);
+
+        var showImageError = function (error) {
+          link.remove();
+          var placeholder = document.createElement('span');
+          placeholder.className = 'detection-image-placeholder';
+          placeholder.textContent = 'Image unavailable. Check that the private Storage object exists and Admin image access is configured.';
+          frame.appendChild(placeholder);
+          if (error) {
+            console.error('Could not load a detection image:', error.message || error);
+          }
+        };
+        image.addEventListener('error', function () {
+          showImageError(new Error('The signed image URL could not be loaded.'));
+        }, { once: true });
+
+        window.SupabaseDetections.getSignedImageUrl(imagePath).then(function (url) {
+          link.href = url;
+          image.src = url;
+        }).catch(showImageError);
+      }
+
+      var meta = document.createElement('div');
+      meta.className = 'detection-meta';
+      var label = document.createElement('h3');
+      label.textContent = display(record.label);
+      var confidence = number(record.confidence);
+      var confidenceText = document.createElement('p');
+      confidenceText.textContent = 'Confidence: ' +
+        (confidence === null ? '—' : confidence.toFixed(1) + '%');
+      var timestamp = document.createElement('p');
+      timestamp.textContent = date(record.created_at);
+      meta.append(label, confidenceText, timestamp);
+      card.appendChild(meta);
+      gallery.appendChild(card);
+    });
+  }
+
   function updateLoadMore() {
     document.getElementById('sensor-load-more-wrap').hidden = sensorHasMore !== true;
     document.getElementById('detection-load-more-wrap').hidden = detectionsHaveMore !== true;
@@ -216,6 +293,7 @@
     renderLatestBins();
     renderSensorHistory();
     renderDetectionHistory();
+    renderDetectionImages();
     updateLoadMore();
   }
 

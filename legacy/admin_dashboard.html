@@ -16,6 +16,7 @@
                 <span class="user-chip" id="current-user">Checking session…</span>
                 <span class="role-chip">Administrator</span>
                 <nav class="nav-links" aria-label="Administrator navigation">
+                    <a href="#detection-images">Detection images</a>
                     <a href="#sensor-history">Sensor history</a>
                     <a href="#detection-history">Detection history</a>
                     <a href="users.html">Maintenance accounts</a>
@@ -79,6 +80,16 @@
             </article>
         </section>
 
+        <section class="glass" id="detection-images">
+            <div class="section-heading">
+                <div>
+                    <h2>Recent detection images</h2>
+                    <p>The latest 12 captured images, with their predicted label and confidence. Images remain private and use temporary signed links.</p>
+                </div>
+            </div>
+            <div class="detection-gallery" id="detection-image-gallery" aria-live="polite"></div>
+        </section>
+
         <section class="glass" id="sensor-history">
             <div class="section-heading">
                 <div>
@@ -111,7 +122,7 @@
             <div class="section-heading">
                 <div>
                     <h2>Detection history</h2>
-                    <p>Image files are private; the saved object path is shown.</p>
+                    <p>Image paths are stored in Supabase; the gallery above loads private images for Admins.</p>
                 </div>
             </div>
             <div class="table-wrap">
