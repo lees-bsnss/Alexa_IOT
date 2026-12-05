@@ -2,7 +2,9 @@
   'use strict';
 
   var sensorNames = ['plastic', 'paper', 'bio'];
+  var millisecondsPerDay = 24 * 60 * 60 * 1000;
   var freshnessLimitMs = 30 * 60 * 1000;
+  var trendWindowMs = 7 * millisecondsPerDay;
   var status = document.getElementById('dashboard-status');
   var refreshing = false;
 
@@ -65,6 +67,154 @@
       if (!latest[reading.sensor_name]) latest[reading.sensor_name] = reading;
     });
     return latest;
+  }
+
+  function trendRates(readings) {
+    var cutoff = Date.now() - trendWindowMs;
+    var bySensor = {};
+    sensorNames.forEach(function (name) { bySensor[name] = []; });
+
+    readings.forEach(function (reading) {
+      if (!bySensor[reading.sensor_name]) return;
+      var fill = number(reading.fill_percent);
+      var recordedAt = parsedDate(reading.created_at);
+      if (fill === null || fill < 0 || fill > 100 || !recordedAt || recordedAt.getTime() < cutoff) return;
+      bySensor[reading.sensor_name].push({
+        fill: fill,
+        timestamp: recordedAt.getTime()
+      });
+    });
+
+    var rates = {};
+    sensorNames.forEach(function (name) {
+      var samples = bySensor[name].sort(function (a, b) { return a.timestamp - b.timestamp; });
+      if (samples.length < 2) {
+        rates[name] = null;
+        return;
+      }
+
+      var increase = 0;
+      for (var index = 1; index < samples.length; index += 1) {
+        increase += Math.max(0, samples[index].fill - samples[index - 1].fill);
+      }
+      var elapsedDays = Math.max(
+        1 / 24,
+        (samples[samples.length - 1].timestamp - samples[0].timestamp) / millisecondsPerDay
+      );
+      rates[name] = increase / elapsedDays;
+    });
+    return rates;
+  }
+
+  function priorityForScore(score) {
+    if (score >= 80) {
+      return { level: 'immediate', label: 'Collect Immediately' };
+    }
+    if (score >= 60) {
+      return { level: 'high', label: 'High Priority' };
+    }
+    if (score >= 40) {
+      return { level: 'moderate', label: 'Moderate Priority' };
+    }
+    return { level: 'low', label: 'Low Priority' };
+  }
+
+  function renderCollectionPriority(latest, readings) {
+    var container = document.getElementById('collection-priority-list');
+    var rates = trendRates(readings);
+    var validRates = sensorNames.map(function (name) { return rates[name]; })
+      .filter(function (rate) { return rate !== null; });
+    var maxRate = validRates.length ? Math.max.apply(Math, validRates) : 0;
+    var priorities = sensorNames.map(function (name) {
+      var reading = latest[name];
+      var fill = number(reading && reading.fill_percent);
+      var validFill = fill !== null && fill >= 0 && fill <= 100;
+      var hasTrend = rates[name] !== null && maxRate > 0;
+      var historicalTrend = hasTrend ? (rates[name] / maxRate) * 100 : 50;
+      var trendNote = hasTrend
+        ? ''
+        : (rates[name] === null
+          ? ' (neutral; insufficient history)'
+          : ' (neutral; no fill increase recorded)');
+      var score = validFill
+        ? Math.round(((0.7 * fill) + (0.3 * historicalTrend)) * 100) / 100
+        : null;
+
+      return {
+        name: name,
+        reading: reading,
+        fill: validFill ? fill : null,
+        historicalTrend: historicalTrend,
+        hasTrend: hasTrend,
+        trendNote: trendNote,
+        score: score,
+        recommendation: score === null ? null : priorityForScore(score)
+      };
+    }).sort(function (a, b) {
+      if (a.score === null) return b.score === null ? sensorNames.indexOf(a.name) - sensorNames.indexOf(b.name) : 1;
+      if (b.score === null) return -1;
+      return b.score - a.score;
+    });
+
+    container.replaceChildren();
+    priorities.forEach(function (priority, index) {
+      var item = document.createElement('li');
+      item.className = 'dss-item';
+      item.dataset.priority = priority.recommendation
+        ? priority.recommendation.level
+        : 'unavailable';
+
+      var heading = document.createElement('div');
+      heading.className = 'dss-item-heading';
+
+      var title = document.createElement('h3');
+      var displayName = priority.name === 'bio' ? 'Biodegradable' : priority.name.charAt(0).toUpperCase() + priority.name.slice(1);
+      title.textContent = (index + 1) + '. ' + displayName;
+
+      var badge = document.createElement('strong');
+      badge.className = 'dss-priority-label';
+      badge.textContent = priority.recommendation ? priority.recommendation.label : 'Reading Unavailable';
+      heading.append(title, badge);
+      item.appendChild(heading);
+
+      var message = document.createElement('p');
+      message.className = 'dss-message';
+      message.dataset.priority = item.dataset.priority;
+      if (priority.recommendation) {
+        if (priority.recommendation.level === 'immediate') {
+          message.textContent = 'COLLECT IMMEDIATELY: ' + displayName + ' has reached critical collection priority (' +
+            priority.fill.toFixed(1) + '% full). Collect now to reduce overflow risk.';
+        } else if (priority.recommendation.level === 'high') {
+          message.textContent = 'HIGH PRIORITY: ' + displayName + ' is ' + priority.fill.toFixed(1) +
+            '% full. Schedule collection as soon as possible.';
+        } else if (priority.recommendation.level === 'moderate') {
+          message.textContent = 'MODERATE PRIORITY: ' + displayName + ' is ' + priority.fill.toFixed(1) +
+            '% full. Monitor the fill level and prepare for collection.';
+        } else {
+          message.textContent = 'LOW PRIORITY: ' + displayName + ' is ' + priority.fill.toFixed(1) +
+            '% full. Capacity remains available; no immediate collection is required.';
+        }
+      } else {
+        message.textContent = 'A valid fill measurement is unavailable. Check this sensor and the ESP32 reading before deciding collection priority.';
+      }
+      item.appendChild(message);
+
+      var details = document.createElement('p');
+      details.className = 'dss-details';
+      if (priority.score === null) {
+        details.textContent = 'Priority score: unavailable · Fill level: unavailable · Historical trend: ' +
+          priority.historicalTrend.toFixed(1) + priority.trendNote +
+          ' · Updated: ' + (priority.reading ? date(priority.reading.created_at) : 'no reading');
+      } else {
+        details.textContent = 'Priority score: ' + priority.score.toFixed(1) +
+          ' · Fill level: ' + priority.fill.toFixed(1) + '%' +
+          ' · Historical trend: ' + priority.historicalTrend.toFixed(1) +
+          priority.trendNote +
+          ' · Updated: ' + date(priority.reading.created_at);
+      }
+      item.appendChild(details);
+      container.appendChild(item);
+    });
   }
 
   function renderBins(latest) {
@@ -277,6 +427,7 @@
 
     renderBins(latest);
     renderAlerts(latest);
+    renderCollectionPriority(latest, readings);
     renderSensorHistory(readings);
     renderDetectionHistory(detections);
   }
@@ -288,7 +439,7 @@
     status.dataset.kind = '';
     try {
       var result = await Promise.all([
-        window.SupabaseSensors.list(100, 0),
+        window.SupabaseSensors.list(500, 0),
         window.SupabaseDetections.list(100, 0)
       ]);
       render(result[0], result[1]);

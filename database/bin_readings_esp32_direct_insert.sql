@@ -1,12 +1,13 @@
 -- Run in the Supabase SQL Editor for the existing public.bin_readings table.
 -- The ESP32 uses the publishable key, which maps to the anon database role.
--- This policy limits rows to the configured device_id; it is not strong device
+-- The anon role needs SELECT for PostgREST conflict handling and INSERT for
+-- uploads. Access is scoped by device_id, but this is not strong device
 -- authentication because a publishable key and device_id can be copied.
 
 ALTER TABLE public.bin_readings ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.bin_readings FROM PUBLIC, anon;
-GRANT INSERT ON TABLE public.bin_readings TO anon;
+GRANT SELECT, INSERT ON TABLE public.bin_readings TO anon;
 GRANT SELECT ON TABLE public.bin_readings TO authenticated;
 GRANT USAGE ON SCHEMA public TO anon;
 
@@ -35,6 +36,14 @@ ON public.bin_readings
 FOR SELECT
 TO authenticated
 USING (public.current_user_can_access_monitoring());
+
+DROP POLICY IF EXISTS esp32_bin_readings_select
+ON public.bin_readings;
+CREATE POLICY esp32_bin_readings_select
+ON public.bin_readings
+FOR SELECT
+TO anon
+USING (device_id = 'waste-sorter-1');
 
 DROP POLICY IF EXISTS esp32_bin_readings_insert
 ON public.bin_readings;

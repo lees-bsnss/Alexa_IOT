@@ -17,6 +17,7 @@
                 <span class="role-chip">Maintenance</span>
                 <nav class="nav-links" aria-label="Maintenance navigation">
                     <a href="#bin-status">Bin status</a>
+                    <a href="#collection-priority">Collection priority</a>
                     <a href="#sensor-history">Reading history</a>
                     <button id="logout-button" type="button">Sign out</button>
                 </nav>
@@ -76,6 +77,22 @@
                 </div>
                 <div class="alert-list" id="maintenance-alerts"></div>
             </article>
+        </section>
+
+        <section class="glass dss-section" id="collection-priority">
+            <div class="section-heading">
+                <div>
+                    <h2>DSS – Waste Collection Priority</h2>
+                    <p>Priority score combines current fill level (70%) and seven-day fill trend (30%).</p>
+                </div>
+            </div>
+            <div class="dss-legend" aria-label="Priority score ranges">
+                <span data-priority="immediate">80–100 · Collect immediately</span>
+                <span data-priority="high">60–79 · High priority</span>
+                <span data-priority="moderate">40–59 · Moderate priority</span>
+                <span data-priority="low">Below 40 · Low priority</span>
+            </div>
+            <ol class="dss-priority-list" id="collection-priority-list" aria-live="polite"></ol>
         </section>
 
         <section class="glass" id="sensor-history">

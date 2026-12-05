@@ -423,6 +423,137 @@ a {
     line-height: 1.5;
 }
 
+.dss-section {
+    margin-bottom: 16px;
+}
+
+.dss-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 16px;
+}
+
+.dss-legend span,
+.dss-priority-label {
+    color: var(--mint);
+    font-size: .72rem;
+    font-weight: 800;
+}
+
+.dss-legend span {
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(0, 29, 22, .28);
+}
+
+.dss-legend span[data-priority="immediate"],
+.dss-priority-label {
+    color: var(--mint);
+}
+
+.dss-legend span[data-priority="high"] {
+    color: var(--warning);
+}
+
+.dss-legend span[data-priority="moderate"] {
+    color: #b7d8ff;
+}
+
+.dss-legend span[data-priority="low"] {
+    color: var(--bright);
+}
+
+.dss-priority-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dss-item {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.dss-item:first-child {
+    padding-top: 4px;
+}
+
+.dss-item:last-child {
+    padding-bottom: 4px;
+    border-bottom: 0;
+}
+
+.dss-item-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.dss-item-heading h3 {
+    color: var(--bright);
+    text-transform: capitalize;
+}
+
+.dss-item[data-priority="immediate"] .dss-priority-label {
+    color: var(--danger);
+}
+
+.dss-item[data-priority="high"] .dss-priority-label {
+    color: var(--warning);
+}
+
+.dss-item[data-priority="moderate"] .dss-priority-label {
+    color: #b7d8ff;
+}
+
+.dss-item[data-priority="low"] .dss-priority-label {
+    color: var(--bright);
+}
+
+.dss-item[data-priority="unavailable"] .dss-priority-label {
+    color: var(--muted);
+}
+
+.dss-message {
+    margin: 10px 0 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--muted);
+    border-radius: 9px;
+    color: #e8fff3;
+    background: rgba(0, 29, 22, .28);
+    font-size: .78rem;
+    line-height: 1.5;
+}
+
+.dss-message[data-priority="immediate"] {
+    border-left-color: var(--danger);
+}
+
+.dss-message[data-priority="high"] {
+    border-left-color: var(--warning);
+}
+
+.dss-message[data-priority="moderate"] {
+    border-left-color: #8bbcff;
+}
+
+.dss-message[data-priority="low"] {
+    border-left-color: var(--bright);
+}
+
+.dss-details {
+    margin: 0;
+    color: var(--muted);
+    font-size: .74rem;
+    line-height: 1.55;
+}
+
 .table-wrap {
     overflow-x: auto;
     border: 1px solid var(--line);

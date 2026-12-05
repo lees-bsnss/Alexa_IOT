@@ -15,7 +15,7 @@ The browser and ESP32 use the Supabase publishable key; Row Level Security contr
 ## Supabase setup
 
 1. In Supabase SQL Editor, run [`database/supabase_detections_read.sql`](database/supabase_detections_read.sql). It expects the existing `public.detections` table with `device_id`, `label`, `confidence`, `image_name`, `rssi`, and `created_at` columns. The script creates role profiles, legacy sensor history, read policies, a private image bucket, and the server-only write function.
-2. After confirming `public.bin_readings` exists, run [`database/bin_readings_esp32_direct_insert.sql`](database/bin_readings_esp32_direct_insert.sql). It grants the ESP32's anon role insert-only access scoped to `device_id = 'waste-sorter-1'` and grants monitoring users read access.
+2. After confirming `public.bin_readings` exists, run [`database/bin_readings_esp32_direct_insert.sql`](database/bin_readings_esp32_direct_insert.sql). It grants the ESP32's anon role scoped select/insert access for REST upserts and grants monitoring users read access.
 3. In **Authentication → Providers**, enable Email/Password sign-in and disable public sign-ups. Accounts should only be created by an administrator.
 4. In **Authentication → Users**, create a confirmed user with email `admin@smartwaste.local` and a strong password that you choose and store privately.
 5. Back in SQL Editor, run the Admin profile `INSERT` snippet at the bottom of the SQL setup file. It assigns the Auth user the `admin` role and username `admin`.
@@ -64,7 +64,7 @@ After signing in, select the matching role on the login screen:
 - **Admin:** all detections and sensor history, category/confidence analysis, latest bin readings, and Maintenance account creation.
 - **Maintenance:** latest bin status, fill-level/staleness recommendations, and recent detection/sensor history.
 
-The dashboard derives its operational prompts from readings; it does not send push notifications or create collection records. Sensor freshness warnings use a 30-minute threshold. Reading history is loaded from Supabase, not mock data.
+The Maintenance dashboard includes a collection-priority DSS. Its score is `70% × current fill + 30% × seven-day trend score`; the trend score normalizes each bin's positive fill increase per day against the fastest bin. Scores 80–100 mean Collect Immediately, 60–79 High Priority, 40–59 Moderate Priority, and below 40 Low Priority. With fewer than two valid readings in the seven-day window (or no measurable trend), the DSS labels history insufficient and uses a neutral trend score of 50. Sensor freshness warnings use a 30-minute threshold. The dashboard derives prompts from Supabase readings; it does not send push notifications or create collection records.
 
 ## Flask and firmware configuration
 
