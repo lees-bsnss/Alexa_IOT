@@ -18,6 +18,7 @@
                 <nav class="nav-links" aria-label="Maintenance navigation">
                     <a href="#bin-status">Bin status</a>
                     <a href="#collection-priority">Collection priority</a>
+                    <a href="#priority-history">Alert history</a>
                     <a href="#sensor-history">Reading history</a>
                     <button id="logout-button" type="button">Sign out</button>
                 </nav>
@@ -93,6 +94,20 @@
                 <span data-priority="low">Below 40 · Low priority</span>
             </div>
             <ol class="dss-priority-list" id="collection-priority-list" aria-live="polite"></ol>
+        </section>
+
+        <section class="glass dss-history-section" id="priority-history">
+            <div class="section-heading">
+                <div>
+                    <h2>Collection-priority alert history</h2>
+                    <p>Historical DSS alerts are calculated from saved bin readings; they are not a separate stored alert log.</p>
+                </div>
+            </div>
+            <ol class="dss-history-list" id="priority-history-list" aria-live="polite"></ol>
+            <div class="dss-history-controls">
+                <p class="dss-history-status" id="priority-history-status" role="status" aria-live="polite"></p>
+                <button class="btn-secondary" id="load-older-alerts" type="button" hidden>Load older reading alerts</button>
+            </div>
         </section>
 
         <section class="glass" id="sensor-history">

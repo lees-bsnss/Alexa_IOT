@@ -5,8 +5,16 @@
   var millisecondsPerDay = 24 * 60 * 60 * 1000;
   var freshnessLimitMs = 30 * 60 * 1000;
   var trendWindowMs = 7 * millisecondsPerDay;
+  var sensorPageSize = 500;
+  var historyPageSize = 25;
   var status = document.getElementById('dashboard-status');
   var refreshing = false;
+  var historyReadings = [];
+  var historyOffset = 0;
+  var historyVisibleCount = historyPageSize;
+  var historyComplete = false;
+  var historyInitialized = false;
+  var historyLoading = false;
 
   function display(value) {
     return value === null || value === undefined || value === '' ? '—' : String(value);
@@ -117,6 +125,223 @@
       return { level: 'moderate', label: 'Moderate Priority' };
     }
     return { level: 'low', label: 'Low Priority' };
+  }
+
+  function lowerBound(samples, timestamp) {
+    var low = 0;
+    var high = samples.length;
+    while (low < high) {
+      var middle = Math.floor((low + high) / 2);
+      if (samples[middle].timestamp < timestamp) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  function upperBound(samples, timestamp) {
+    var low = 0;
+    var high = samples.length;
+    while (low < high) {
+      var middle = Math.floor((low + high) / 2);
+      if (samples[middle].timestamp <= timestamp) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  function historicalPriorities(readings) {
+    var samplesBySensor = {};
+    sensorNames.forEach(function (name) { samplesBySensor[name] = []; });
+    var oldestLoadedDate = readings.length
+      ? parsedDate(readings[readings.length - 1].created_at)
+      : null;
+
+    readings.forEach(function (reading) {
+      var samples = samplesBySensor[reading.sensor_name];
+      var fill = number(reading.fill_percent);
+      var recordedAt = parsedDate(reading.created_at);
+      if (!samples || fill === null || fill < 0 || fill > 100 || !recordedAt) return;
+      samples.push({ fill: fill, timestamp: recordedAt.getTime() });
+    });
+
+    var prefixIncreaseBySensor = {};
+    sensorNames.forEach(function (name) {
+      var samples = samplesBySensor[name];
+      samples.sort(function (a, b) { return a.timestamp - b.timestamp; });
+      var prefix = [0];
+      for (var index = 0; index < samples.length; index += 1) {
+        var increase = index === 0
+          ? 0
+          : Math.max(0, samples[index].fill - samples[index - 1].fill);
+        prefix.push(prefix[index] + increase);
+      }
+      prefixIncreaseBySensor[name] = prefix;
+    });
+
+    return readings.map(function (reading) {
+      var fill = number(reading.fill_percent);
+      var recordedAt = parsedDate(reading.created_at);
+      var validFill = fill !== null && fill >= 0 && fill <= 100;
+      if (!validFill || !recordedAt || !samplesBySensor[reading.sensor_name]) {
+        return { score: null, trend: null, trendNote: 'reading unavailable', recommendation: null };
+      }
+
+      var timestamp = recordedAt.getTime();
+      var historyWindowIncomplete = !historyComplete &&
+        oldestLoadedDate !== null &&
+        timestamp - trendWindowMs < oldestLoadedDate.getTime();
+      var rates = {};
+      var validRates = [];
+      sensorNames.forEach(function (name) {
+        var samples = samplesBySensor[name];
+        var start = lowerBound(samples, timestamp - trendWindowMs);
+        var end = upperBound(samples, timestamp) - 1;
+        if (end - start < 1) {
+          rates[name] = null;
+          return;
+        }
+
+        var elapsedDays = Math.max(
+          1 / 24,
+          (samples[end].timestamp - samples[start].timestamp) / millisecondsPerDay
+        );
+        rates[name] =
+          (prefixIncreaseBySensor[name][end + 1] - prefixIncreaseBySensor[name][start + 1]) /
+          elapsedDays;
+        validRates.push(rates[name]);
+      });
+
+      var maxRate = validRates.length ? Math.max.apply(Math, validRates) : 0;
+      var ownRate = rates[reading.sensor_name];
+      var hasTrend = !historyWindowIncomplete &&
+        ownRate !== null &&
+        ownRate !== undefined &&
+        maxRate > 0;
+      var trend = hasTrend ? (ownRate / maxRate) * 100 : 50;
+      var trendNote = hasTrend
+        ? ''
+        : (historyWindowIncomplete
+          ? 'load older readings for full trend context'
+          : (ownRate === null || ownRate === undefined
+            ? 'insufficient history'
+            : 'no fill increase recorded'));
+      var score = Math.round(((0.7 * fill) + (0.3 * trend)) * 100) / 100;
+
+      return {
+        score: score,
+        trend: trend,
+        trendNote: trendNote,
+        recommendation: priorityForScore(score)
+      };
+    });
+  }
+
+  function mergeHistoryReadings(current, incoming) {
+    var byId = new Map();
+    current.forEach(function (reading) { byId.set(String(reading.id), reading); });
+    incoming.forEach(function (reading) { byId.set(String(reading.id), reading); });
+    return Array.from(byId.values()).sort(function (a, b) {
+      var timeDifference = (age(a.created_at) || 0) - (age(b.created_at) || 0);
+      if (timeDifference !== 0) return timeDifference;
+      return number(b.id) - number(a.id);
+    });
+  }
+
+  function renderPriorityHistory() {
+    var list = document.getElementById('priority-history-list');
+    var message = document.getElementById('priority-history-status');
+    var button = document.getElementById('load-older-alerts');
+    var priorities = historicalPriorities(historyReadings);
+    var visible = Math.min(historyVisibleCount, historyReadings.length);
+
+    list.replaceChildren();
+    if (!historyReadings.length) {
+      var empty = document.createElement('li');
+      empty.className = 'dss-history-empty';
+      empty.textContent = 'No previous bin readings are available yet.';
+      list.appendChild(empty);
+    } else {
+      historyReadings.slice(0, visible).forEach(function (reading, index) {
+        var priority = priorities[index];
+        var item = document.createElement('li');
+        item.className = 'dss-history-item';
+        item.dataset.priority = priority.recommendation
+          ? priority.recommendation.level
+          : 'unavailable';
+
+        var heading = document.createElement('div');
+        heading.className = 'dss-history-heading';
+        var title = document.createElement('strong');
+        title.textContent = reading.sensor_name === 'bio'
+          ? 'Biodegradable'
+          : String(reading.sensor_name || 'Unknown bin').charAt(0).toUpperCase() +
+            String(reading.sensor_name || 'Unknown bin').slice(1);
+        var badge = document.createElement('span');
+        badge.className = 'dss-history-badge';
+        badge.textContent = priority.recommendation
+          ? priority.recommendation.label
+          : 'Reading Unavailable';
+        heading.append(title, badge);
+        item.appendChild(heading);
+
+        var details = document.createElement('p');
+        details.className = 'dss-history-details';
+        if (priority.score === null) {
+          details.textContent = 'Fill level: unavailable · Priority score: unavailable · ' +
+            date(reading.created_at) + ' · Device: ' + display(reading.device_id);
+        } else {
+          details.textContent = 'Priority score: ' + priority.score.toFixed(1) +
+            ' · Fill level: ' + number(reading.fill_percent).toFixed(1) + '%' +
+            ' · Trend: ' + priority.trend.toFixed(1) +
+            (priority.trendNote ? ' (' + priority.trendNote + ')' : '') +
+            ' · ' + date(reading.created_at) +
+            ' · Device: ' + display(reading.device_id);
+        }
+        item.appendChild(details);
+        list.appendChild(item);
+      });
+    }
+
+    message.textContent = historyReadings.length
+      ? 'Showing ' + visible + ' of ' + historyReadings.length +
+        ' loaded reading alerts' + (historyComplete ? ' · all readings loaded' : '')
+      : 'No reading alerts to display.';
+    button.hidden = historyComplete && visible >= historyReadings.length;
+    button.disabled = historyLoading;
+    button.textContent = historyLoading
+      ? 'Loading…'
+      : (historyVisibleCount < historyReadings.length
+        ? 'Show next 25 reading alerts'
+        : 'Load older reading alerts');
+  }
+
+  async function loadOlderAlerts() {
+    if (historyLoading || historyComplete) return;
+    historyLoading = true;
+    renderPriorityHistory();
+    try {
+      if (historyVisibleCount < historyReadings.length) {
+        historyVisibleCount = Math.min(
+          historyVisibleCount + historyPageSize,
+          historyReadings.length
+        );
+      } else {
+        var older = await window.SupabaseSensors.list(sensorPageSize, historyOffset);
+        historyReadings = mergeHistoryReadings(historyReadings, older);
+        historyOffset += older.length;
+        historyComplete = older.length < sensorPageSize;
+        historyVisibleCount = Math.min(
+          historyVisibleCount + historyPageSize,
+          historyReadings.length
+        );
+      }
+    } catch (error) {
+      document.getElementById('priority-history-status').textContent =
+        error.message || 'Could not load older reading alerts.';
+    } finally {
+      historyLoading = false;
+      renderPriorityHistory();
+    }
   }
 
   function renderCollectionPriority(latest, readings) {
@@ -428,6 +653,16 @@
     renderBins(latest);
     renderAlerts(latest);
     renderCollectionPriority(latest, readings);
+    if (!historyInitialized) {
+      historyReadings = readings.slice();
+      historyVisibleCount = Math.min(historyPageSize, historyReadings.length);
+      historyComplete = readings.length < sensorPageSize;
+      historyInitialized = true;
+    } else {
+      historyReadings = mergeHistoryReadings(historyReadings, readings);
+    }
+    historyOffset = historyReadings.length;
+    renderPriorityHistory();
     renderSensorHistory(readings);
     renderDetectionHistory(detections);
   }
@@ -467,6 +702,7 @@
           window.location.replace('login.html');
         });
       });
+      document.getElementById('load-older-alerts').addEventListener('click', loadOlderAlerts);
       await refresh();
       window.setInterval(refresh, 15000);
     } catch (error) {
