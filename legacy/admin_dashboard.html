@@ -17,6 +17,7 @@
                 <span class="role-chip">Administrator</span>
                 <nav class="nav-links" aria-label="Administrator navigation">
                     <a href="#detection-images">Detection images</a>
+                    <a href="#classification-accuracy">Review accuracy</a>
                     <a href="#sensor-history">Sensor history</a>
                     <a href="#detection-history">Detection history</a>
                     <a href="users.html">Maintenance accounts</a>
@@ -84,10 +85,37 @@
             <div class="section-heading">
                 <div>
                     <h2>Recent detection images</h2>
-                    <p>The latest 12 captured images, with their predicted label and confidence. Images remain private and use temporary signed links.</p>
+                    <p>The latest 12 captured images. Mark True when the predicted label is correct, or False when it is incorrect. Images remain private and use temporary signed links.</p>
                 </div>
             </div>
             <div class="detection-gallery" id="detection-image-gallery" aria-live="polite"></div>
+        </section>
+
+        <section class="glass" id="classification-accuracy" style="margin-top:16px">
+            <div class="section-heading">
+                <div>
+                    <h2>Waste identification accuracy</h2>
+                    <p>Accuracy is calculated from manually reviewed detections only. Categories use the model’s predicted label.</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Waste Category</th>
+                            <th>Total Waste Tested</th>
+                            <th>Correct Classifications</th>
+                            <th>Incorrect Classifications</th>
+                            <th>Accuracy (%)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="classification-accuracy-rows"></tbody>
+                </table>
+            </div>
+            <p class="review-summary" id="classification-review-summary" role="status" aria-live="polite"></p>
+            <div class="table-actions" id="review-load-more-wrap">
+                <button class="btn-secondary" id="review-load-more" type="button">Load older reviews</button>
+            </div>
         </section>
 
         <section class="glass" id="sensor-history">

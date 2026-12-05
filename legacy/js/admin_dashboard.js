@@ -5,8 +5,11 @@
   var sensorNames = ['plastic', 'paper', 'bio'];
   var sensors = [];
   var detections = [];
+  var reviews = [];
   var sensorHasMore = null;
   var detectionsHaveMore = null;
+  var reviewsHaveMore = null;
+  var currentUserId = null;
   var status = document.getElementById('dashboard-status');
 
   function display(value) {
@@ -277,15 +280,136 @@
         (confidence === null ? '—' : confidence.toFixed(1) + '%');
       var timestamp = document.createElement('p');
       timestamp.textContent = date(record.created_at);
-      meta.append(label, confidenceText, timestamp);
+      var reviewControls = document.createElement('div');
+      reviewControls.className = 'review-controls';
+      var existingReview = reviews.find(function (review) {
+        return String(review.detection_id) === String(record.detection_id);
+      });
+      var reviewStatus = document.createElement('p');
+      reviewStatus.className = 'review-status';
+      reviewStatus.textContent = existingReview
+        ? 'Last checked: ' + (existingReview.is_correct ? 'True' : 'False')
+        : 'Not checked yet';
+      var trueButton = document.createElement('button');
+      trueButton.className = 'review-button';
+      trueButton.type = 'button';
+      trueButton.textContent = 'True';
+      trueButton.setAttribute('aria-label', 'Mark ' + display(record.label) + ' prediction as correct');
+      trueButton.setAttribute('aria-pressed', String(Boolean(existingReview && existingReview.is_correct)));
+      trueButton.dataset.selected = String(Boolean(existingReview && existingReview.is_correct));
+      var falseButton = document.createElement('button');
+      falseButton.className = 'review-button';
+      falseButton.type = 'button';
+      falseButton.textContent = 'False';
+      falseButton.setAttribute('aria-label', 'Mark ' + display(record.label) + ' prediction as incorrect');
+      falseButton.setAttribute('aria-pressed', String(Boolean(existingReview && !existingReview.is_correct)));
+      falseButton.dataset.selected = String(Boolean(existingReview && !existingReview.is_correct));
+      trueButton.addEventListener('click', function () {
+        saveDetectionReview(record, true, trueButton, falseButton);
+      });
+      falseButton.addEventListener('click', function () {
+        saveDetectionReview(record, false, trueButton, falseButton);
+      });
+      reviewControls.append(reviewStatus, trueButton, falseButton);
+      meta.append(label, confidenceText, timestamp, reviewControls);
       card.appendChild(meta);
       gallery.appendChild(card);
     });
   }
 
+  function reviewCategory(label) {
+    var normalized = String(label || '').trim().toLowerCase();
+    if (normalized === 'biodegradable' || normalized === 'bio') return 'bio';
+    if (normalized === 'plastic' || normalized === 'paper') return normalized;
+    return 'other';
+  }
+
+  function renderReviewResults() {
+    var body = document.getElementById('classification-accuracy-rows');
+    var categories = {
+      plastic: { label: 'Plastic', total: 0, correct: 0, incorrect: 0 },
+      paper: { label: 'Paper', total: 0, correct: 0, incorrect: 0 },
+      bio: { label: 'Biodegradable', total: 0, correct: 0, incorrect: 0 },
+      other: { label: 'Other', total: 0, correct: 0, incorrect: 0 }
+    };
+
+    reviews.forEach(function (review) {
+      var category = categories[reviewCategory(review.predicted_label)];
+      category.total += 1;
+      if (review.is_correct === true) category.correct += 1;
+      else if (review.is_correct === false) category.incorrect += 1;
+    });
+
+    body.replaceChildren();
+    var orderedCategories = ['plastic', 'paper', 'bio'];
+    if (categories.other.total) orderedCategories.push('other');
+    orderedCategories.forEach(function (key) {
+      var result = categories[key];
+      var row = document.createElement('tr');
+      addCell(row, result.label);
+      addCell(row, result.total);
+      addCell(row, result.correct);
+      addCell(row, result.incorrect);
+      addCell(row, result.total
+        ? (result.correct / result.total * 100).toFixed(1) + '%'
+        : '—');
+      body.appendChild(row);
+    });
+
+    var overall = reviews.reduce(function (summary, review) {
+      if (review.is_correct === true) summary.correct += 1;
+      else if (review.is_correct === false) summary.incorrect += 1;
+      return summary;
+    }, { correct: 0, incorrect: 0 });
+    var total = overall.correct + overall.incorrect;
+    var totalRow = document.createElement('tr');
+    totalRow.className = 'accuracy-total-row';
+    addCell(totalRow, 'Overall');
+    addCell(totalRow, total);
+    addCell(totalRow, overall.correct);
+    addCell(totalRow, overall.incorrect);
+    addCell(totalRow, total ? (overall.correct / total * 100).toFixed(1) + '%' : '—');
+    body.appendChild(totalRow);
+
+    document.getElementById('classification-review-summary').textContent =
+      'Accuracy is based on ' + total + ' reviewed detection(s). Unreviewed detections are excluded.' +
+      (reviewsHaveMore ? ' Load older reviews to include the rest.' : '');
+  }
+
+  async function saveDetectionReview(record, isCorrect, trueButton, falseButton) {
+    if (!record.detection_id) {
+      status.textContent = 'This detection has no detection_id; the review cannot be saved.';
+      status.dataset.kind = 'error';
+      return;
+    }
+
+    trueButton.disabled = true;
+    falseButton.disabled = true;
+    status.textContent = 'Saving detection review…';
+    status.dataset.kind = '';
+    try {
+      var saved = await window.SupabaseDetections.saveReview({
+        detection_id: String(record.detection_id),
+        predicted_label: String(record.label || 'unknown'),
+        is_correct: isCorrect,
+        reviewed_by: currentUserId
+      });
+      reviews = mergeReviews([saved], reviews);
+      renderReviewResults();
+      renderDetectionImages();
+      status.textContent = 'Review saved as ' + (isCorrect ? 'True (correct)' : 'False (incorrect)') + '.';
+    } catch (error) {
+      status.textContent = error.message || 'Could not save the detection review.';
+      status.dataset.kind = 'error';
+      trueButton.disabled = false;
+      falseButton.disabled = false;
+    }
+  }
+
   function updateLoadMore() {
     document.getElementById('sensor-load-more-wrap').hidden = sensorHasMore !== true;
     document.getElementById('detection-load-more-wrap').hidden = detectionsHaveMore !== true;
+    document.getElementById('review-load-more-wrap').hidden = reviewsHaveMore !== true;
   }
 
   function render() {
@@ -294,6 +418,7 @@
     renderSensorHistory();
     renderDetectionHistory();
     renderDetectionImages();
+    renderReviewResults();
     updateLoadMore();
   }
 
@@ -307,28 +432,47 @@
     }));
   }
 
+  function mergeReviews(latest, previous) {
+    var byDetection = new Map();
+    previous.forEach(function (review) {
+      byDetection.set(String(review.detection_id), review);
+    });
+    latest.forEach(function (review) {
+      byDetection.set(String(review.detection_id), review);
+    });
+    return Array.from(byDetection.values()).sort(function (a, b) {
+      return new Date(b.reviewed_at).getTime() - new Date(a.reviewed_at).getTime();
+    });
+  }
+
   async function refresh() {
     status.textContent = 'Refreshing live Supabase data…';
     status.dataset.kind = '';
     try {
       var hadOlderSensors = sensors.length > pageSize;
       var hadOlderDetections = detections.length > pageSize;
+      var hadOlderReviews = reviews.length > pageSize;
       var pages = await Promise.all([
         window.SupabaseDetections.list(pageSize, 0),
-        window.SupabaseSensors.list(pageSize, 0)
+        window.SupabaseSensors.list(pageSize, 0),
+        window.SupabaseDetections.listReviews(pageSize, 0)
       ]);
       detections = mergeLatest(pages[0], detections);
       sensors = mergeLatest(pages[1], sensors);
+      reviews = mergeReviews(pages[2], reviews);
       if (!hadOlderDetections && detectionsHaveMore === null) {
         detectionsHaveMore = pages[0].length === pageSize;
       }
       if (!hadOlderSensors && sensorHasMore === null) {
         sensorHasMore = pages[1].length === pageSize;
       }
+      if (!hadOlderReviews && reviewsHaveMore === null) {
+        reviewsHaveMore = pages[2].length === pageSize;
+      }
       render();
       status.textContent = 'Loaded ' + detections.length + ' detection(s) and ' +
-        sensors.length + ' sensor reading(s).' +
-        ((sensorHasMore || detectionsHaveMore) ? ' Older records are available below.' : '');
+        sensors.length + ' sensor reading(s) and ' + reviews.length + ' review(s).' +
+        ((sensorHasMore || detectionsHaveMore || reviewsHaveMore) ? ' Older records are available below.' : '');
     } catch (error) {
       status.textContent = error.message || 'Could not load Supabase data.';
       status.dataset.kind = 'error';
@@ -339,13 +483,17 @@
     var button = document.getElementById(kind + '-load-more');
     button.disabled = true;
     try {
-      var rows = kind === 'sensor'
-        ? await window.SupabaseSensors.list(pageSize, sensors.length)
-        : await window.SupabaseDetections.list(pageSize, detections.length);
+      var rows;
       if (kind === 'sensor') {
+        rows = await window.SupabaseSensors.list(pageSize, sensors.length);
         sensors = mergeLatest(sensors, rows);
         sensorHasMore = rows.length === pageSize;
+      } else if (kind === 'review') {
+        rows = await window.SupabaseDetections.listReviews(pageSize, reviews.length);
+        reviews = mergeReviews(rows, reviews);
+        reviewsHaveMore = rows.length === pageSize;
       } else {
+        rows = await window.SupabaseDetections.list(pageSize, detections.length);
         detections = mergeLatest(detections, rows);
         detectionsHaveMore = rows.length === pageSize;
       }
@@ -362,6 +510,7 @@
     try {
       var current = await window.SupabaseAuth.requireRole('admin');
       if (!current) return;
+      currentUserId = current.profile.user_id;
       document.getElementById('current-user').textContent =
         current.profile.full_name || current.profile.username;
       document.getElementById('refresh-dashboard').addEventListener('click', refresh);
@@ -370,6 +519,9 @@
       });
       document.getElementById('detection-load-more').addEventListener('click', function () {
         loadOlder('detection');
+      });
+      document.getElementById('review-load-more').addEventListener('click', function () {
+        loadOlder('review');
       });
       document.getElementById('logout-button').addEventListener('click', function () {
         window.SupabaseAuth.signOut().catch(function (error) {

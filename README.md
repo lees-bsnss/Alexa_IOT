@@ -16,17 +16,18 @@ The browser and ESP32 use the Supabase publishable key; Row Level Security contr
 
 1. In Supabase SQL Editor, run [`database/supabase_detections_read.sql`](database/supabase_detections_read.sql). It expects the existing `public.detections` table with `device_id`, `label`, `confidence`, `image_name`, `rssi`, and `created_at` columns. The script creates role profiles, legacy sensor history, read policies, a private image bucket, and the server-only write function.
 2. After confirming `public.bin_readings` exists, run [`database/bin_readings_esp32_direct_insert.sql`](database/bin_readings_esp32_direct_insert.sql). It grants the ESP32's anon role scoped select/insert access for REST upserts and grants monitoring users read access.
-3. In **Authentication → Providers**, enable Email/Password sign-in and disable public sign-ups. Accounts should only be created by an administrator.
-4. In **Authentication → Users**, create a confirmed user with email `admin@smartwaste.local` and a strong password that you choose and store privately.
-5. Back in SQL Editor, run the Admin profile `INSERT` snippet at the bottom of the SQL setup file. It assigns the Auth user the `admin` role and username `admin`.
-6. Install the Supabase CLI on Windows with Scoop (once; if `scoop` is not recognized, install Scoop from [scoop.sh](https://scoop.sh/) and reopen PowerShell):
+3. Run [`database/detection_reviews.sql`](database/detection_reviews.sql). It creates the Admin-only review table used by the True/False classification checks and accuracy summary.
+4. In **Authentication → Providers**, enable Email/Password sign-in and disable public sign-ups. Accounts should only be created by an administrator.
+5. In **Authentication → Users**, create a confirmed user with email `admin@smartwaste.local` and a strong password that you choose and store privately.
+6. Back in SQL Editor, run the Admin profile `INSERT` snippet at the bottom of the SQL setup file. It assigns the Auth user the `admin` role and username `admin`.
+7. Install the Supabase CLI on Windows with Scoop (once; if `scoop` is not recognized, install Scoop from [scoop.sh](https://scoop.sh/) and reopen PowerShell):
 
    ```powershell
    scoop bucket add supabase https://github.com/supabase/scoop-bucket.git
    scoop install supabase
    ```
 
-7. From the repository root, initialize the Supabase CLI project once, sign in, link the hosted project, and deploy the account-creation function:
+8. From the repository root, initialize the Supabase CLI project once, sign in, link the hosted project, and deploy the account-creation function:
 
    ```powershell
    supabase --version
@@ -37,7 +38,7 @@ The browser and ESP32 use the Supabase publishable key; Row Level Security contr
    ```
 
    `supabase init` creates the local CLI configuration; it does not start local Supabase services, and `supabase start` is not needed to deploy this function. The function uses Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment values. Never put a service-role/secret key in browser code or firmware. The function verifies the caller's JWT and Admin profile before creating a Maintenance user.
-8. Confirm [`legacy/js/supabase_config.js`](legacy/js/supabase_config.js) has the correct project URL and publishable key. This key is intended for browser use; access is controlled by Auth and RLS.
+9. Confirm [`legacy/js/supabase_config.js`](legacy/js/supabase_config.js) has the correct project URL and publishable key. This key is intended for browser use; access is controlled by Auth and RLS.
 
 The login accepts usernames (not email addresses). Internally, the website maps them to `username@smartwaste.local`. Maintenance accounts are created on the Admin **Maintenance accounts** page; their passwords must be at least eight characters.
 
